@@ -255,7 +255,7 @@ function Notes({ rec, change }) {
     for (const f of list) {
       const id = store.newId();
       await store.saveFile(id, f);
-      added.push({ id, name: f.name || 'photo.jpg', type: f.type, size: f.size });
+      added.push({ id, name: f.name || (String(f.type).startsWith('image/') ? 'photo.jpg' : 'file'), type: f.type, size: f.size });
     }
     change((r) => ({ ...r, files: r.files.concat(added) }));
   };
@@ -318,12 +318,12 @@ function Notes({ rec, change }) {
 
       <section class="card">
         <h2>Attachments</h2>
-        <p class="muted" style="margin:0">Photos or PDFs. They are stored on this tablet and upload with the record.</p>
+        <p class="muted" style="margin:0">Photos, PDFs, Word or Excel files, or any other document. They are stored on this tablet and upload with the record.</p>
         <div class="row">
           <label class="btn" for="camera">Take photo</label>
           <input id="camera" class="visually-hidden" type="file" accept="image/*" capture="environment" onChange={addFiles} />
-          <label class="btn" for="files">Add photo or file</label>
-          <input id="files" class="visually-hidden" type="file" accept="image/*,application/pdf" multiple onChange={addFiles} />
+          <label class="btn" for="files">Add photo or document</label>
+          <input id="files" class="visually-hidden" type="file" multiple onChange={addFiles} />
         </div>
         {rec.files.map((f) => (
           <div class="file" key={f.id}>

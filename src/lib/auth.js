@@ -72,7 +72,9 @@ export async function token() {
   } catch (e) {
     if (e instanceof InteractionRequiredAuthError) throw new SignInNeeded();
     const code = String(e?.errorCode || '');
-    if (/network|post_request_failed|get_request_failed|timed_out/i.test(code)) {
+    // A silent renewal that times out means Microsoft wants the technician to sign in again
+    // (the browser blocks the hidden sign-in page), not that the tablet is offline.
+    if (/network|post_request_failed|get_request_failed/i.test(code) && !/timed_out/i.test(code)) {
       const off = new Error('No connection to Microsoft');
       off.name = 'Offline';
       throw off;

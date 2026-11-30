@@ -334,7 +334,7 @@ export function App() {
       {screen === 'dashboard' && canDash && (
         <Suspense fallback={<main class="page"><p class="muted">Loading...</p></main>}>
           <Dashboard
-            units={units} online={online} goFleet={() => setScreen('fleet')}
+            units={units} online={online} goFleet={() => setScreen('fleet')} signIn={signIn} onSignInNeeded={() => setSignInNeeded(true)}
             load={async () => (await import('./lib/dashboard.js')).loadDashboardData(makeGraph(auth.token), { get: () => store.setting('targets', null), set: (v) => store.setSetting('targets', v) })}
           />
         </Suspense>
@@ -342,7 +342,7 @@ export function App() {
       {screen === 'import' && (
         <Suspense fallback={<main class="page"><p class="muted">Loading...</p></main>}>
           <Import
-            records={records} online={online} account={account}
+            records={records} online={online} account={account} signIn={signIn} onSignInNeeded={() => setSignInNeeded(true)}
             checkSharePoint={() => existingTrackingNumbers(makeGraph(auth.token), { get: () => store.setting('targets', null), set: (v) => store.setSetting('targets', v) })}
             findBackfill={async () => (await import('./lib/backfill.js')).findBackfill(makeGraph(auth.token), { get: () => store.setting('targets', null), set: (v) => store.setSetting('targets', v) })}
             applyBackfill={async (c, done, onRow) => (await import('./lib/backfill.js')).applyBackfill(makeGraph(auth.token), { get: () => store.setting('targets', null), set: (v) => store.setSetting('targets', v) }, c, done, onRow)}

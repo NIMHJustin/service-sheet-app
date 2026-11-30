@@ -43,7 +43,7 @@ function Chips({ parts, remove }) {
   );
 }
 
-export function Import({ records, online, account, checkSharePoint, done, findBackfill, applyBackfill }) {
+export function Import({ records, online, account, checkSharePoint, done, findBackfill, applyBackfill, signIn, onSignInNeeded }) {
   const [rows, setRows] = useState([]);
   const [reading, setReading] = useState(null);
   const [inSharePoint, setInSharePoint] = useState(null);
@@ -187,12 +187,14 @@ export function Import({ records, online, account, checkSharePoint, done, findBa
         </>
       )}
 
-      <Backfill online={online} account={account} find={findBackfill} apply={applyBackfill} />
+      <Backfill online={online} account={account} find={findBackfill} apply={applyBackfill} signIn={signIn} onSignInNeeded={onSignInNeeded} />
     </main>
   );
 }
 
-function Backfill({ online, account, find, apply }) {
+const SIGN_IN_MSG = 'Your Microsoft sign-in has expired. Sign in again, then try once more. You will approve it on your phone.';
+
+function Backfill({ online, account, find, apply, signIn, onSignInNeeded }) {
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
@@ -205,7 +207,8 @@ function Backfill({ online, account, find, apply }) {
       setRows(r.map((x) => ({ ...x, done: 0, status: '' })));
       if (!r.length) setMsg('No uploaded records with parts in their comments are missing Parts Used rows.');
     } catch (e) {
-      setMsg(e?.message || String(e));
+      if (e?.name === 'SignInNeeded') onSignInNeeded?.();
+      setMsg(e?.name === 'SignInNeeded' ? SIGN_IN_MSG : e?.name === 'Offline' ? 'No connection to SharePoint. Check the Wi-Fi and try again.' : e?.message || String(e));
     }
     setBusy('');
   };
@@ -219,6 +222,7 @@ function Backfill({ online, account, find, apply }) {
         await apply(c, c.done, (n) => edit(c.tn, (x) => ({ ...x, done: n })));
         edit(c.tn, (x) => ({ ...x, status: 'Added' }));
       } catch (e) {
+        if (e?.name === 'SignInNeeded') { onSignInNeeded?.(); setMsg(SIGN_IN_MSG); edit(c.tn, (x) => ({ ...x, status: '' })); break; }
         edit(c.tn, (x) => ({ ...x, status: 'Failed: ' + (e?.message || e) }));
       }
     }
@@ -234,7 +238,7 @@ function Backfill({ online, account, find, apply }) {
         {busy && <span class="muted">{busy}</span>}
         {!can && <span class="muted">Sign in and go online to use this.</span>}
       </div>
-      {msg && <p class="muted" style="margin:0">{msg}</p>}
+      {msg && <p class={msg === SIGN_IN_MSG ? 'banner warn' : 'muted'} style={msg === SIGN_IN_MSG ? 'border-radius:12px;margin:0' : 'margin:0'}>{msg}{msg === SIGN_IN_MSG && signIn && <> <button type="button" class="btn small" onClick={signIn}>Sign in again</button></>}</p>}
       {rows && rows.length > 0 && (
         <div style="overflow-x:auto">
           <table class="imp">

@@ -6,7 +6,9 @@ import { ColumnChart, RateChart, BarList, Tile } from './Charts.jsx';
 
 const RANGES = [['12m', 'Last 12 months'], ['36m', 'Last 3 years'], ['all', 'All time']];
 
-export function Dashboard({ load, units, online, goFleet }) {
+const SIGN_IN_MSG = 'Your Microsoft sign-in has expired. Sign in again to load the dashboard.';
+
+export function Dashboard({ load, units, online, goFleet, signIn, onSignInNeeded }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -20,7 +22,8 @@ export function Dashboard({ load, units, online, goFleet }) {
     try {
       setData(await load());
     } catch (e) {
-      setError(e?.name === 'SignInNeeded' ? 'Sign in (on the Outbox screen) to load the dashboard.' : e?.name === 'Offline' ? 'No connection. The dashboard needs to be online.' : e?.message || String(e));
+      if (e?.name === 'SignInNeeded') onSignInNeeded?.();
+      setError(e?.name === 'SignInNeeded' ? SIGN_IN_MSG : e?.name === 'Offline' ? 'No connection. The dashboard needs to be online.' : e?.message || String(e));
     } finally {
       setBusy(false);
     }
@@ -39,7 +42,7 @@ export function Dashboard({ load, units, online, goFleet }) {
     return (
       <main class="page">
         {head}
-        {error ? <div class="banner warn" style="border-radius:12px">{error}</div> : <p class="muted">{online ? 'Loading service records from SharePoint...' : 'The dashboard needs to be online.'}</p>}
+        {error ? <div class="banner warn" style="border-radius:12px">{error}{error === SIGN_IN_MSG && signIn && <> <button type="button" class="btn small" onClick={signIn}>Sign in again</button></>}</div> : <p class="muted">{online ? 'Loading service records from SharePoint...' : 'The dashboard needs to be online.'}</p>}
       </main>
     );
   }
@@ -55,7 +58,7 @@ export function Dashboard({ load, units, online, goFleet }) {
   return (
     <main class="page dash">
       {head}
-      {error && <div class="banner warn" style="border-radius:12px">{error}</div>}
+      {error && <div class="banner warn" style="border-radius:12px">{error}{error === SIGN_IN_MSG && signIn && <> <button type="button" class="btn small" onClick={signIn}>Sign in again</button></>}</div>}
 
       <div class="row filters">
         <div class="seg" role="group" aria-label="Date range">

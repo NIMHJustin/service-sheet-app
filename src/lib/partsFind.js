@@ -13,6 +13,12 @@ export const CATALOG = [
 
 const byNumber = new Map();
 for (const row of CATALOG) if (row[0] && !byNumber.has(row[0])) byNumber.set(row[0], row);
+// The parts sheet once listed 180104-180121 as 108104-108121; reports that used the old numbers still match.
+for (let n = 180104; n <= 180121; n++) {
+  const row = byNumber.get(String(n));
+  const old = '108' + String(n).slice(3);
+  if (row && !byNumber.has(old)) byNumber.set(old, row);
+}
 
 const MATCHERS = VAP_PARTS.map((p) => ({ row: [p.no, label(p), p.price, p.uom], re: p.match.map((m) => new RegExp('\\b(' + m + ')\\b', 'i')) }));
 

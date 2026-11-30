@@ -51,6 +51,7 @@ export function Dashboard({ load, units, online, goFleet, signIn, onSignInNeeded
   const facNames = [...new Set(data.records.map((r) => r.facility).filter(Boolean))].sort();
   const lab = bucketLabel;
   const dueSoon = s.units.filter((u) => u.daysToDue <= 30).sort((a, b) => a.daysToDue - b.daysToDue);
+  const overdue = dueSoon.filter((u) => u.daysToDue < 0).length;
   const top = s.facilities.filter((f) => f.inRange).sort((a, b) => b.inRange - a.inRange);
   const pct = s.passRate === null ? '-' : Math.round(s.passRate * 100) + '%';
   const rangeName = RANGES.find((r) => r[0] === range)[1].toLowerCase();
@@ -77,7 +78,9 @@ export function Dashboard({ load, units, online, goFleet, signIn, onSignInNeeded
         <Tile label="Services" value={s.count.toLocaleString()} note={s.shopCount + ' in the shop'} />
         <Tile label="Efficacy tests passed" value={pct} note={s.effCount + ' efficacy tests'} />
         <Tile label="Cleanings and calibrations" value={s.ccCount} note={s.followedByCc + ' of ' + s.failedTests + ' failed tests led to one'} />
-        <Tile label="Facilities served" value={s.facilitiesServed} note={dueSoon.length + ' annual inspection' + (dueSoon.length === 1 ? '' : 's') + ' due'} />
+        <Tile label="Facilities served" value={s.facilitiesServed} note={rangeName} />
+        <Tile label="Due for service" value={dueSoon.length} tone={overdue ? 'bad' : ''}
+          note={overdue + ' overdue · ' + (dueSoon.length - overdue) + ' due in 30 days'} />
         <Tile label="Fleet" value={fa.overdueLoans.length + fa.testsDue.length} tone={fa.overdueLoans.length + fa.testsDue.length ? 'bad' : ''} note={fa.overdueLoans.length + ' loan' + (fa.overdueLoans.length === 1 ? '' : 's') + ' overdue · ' + fa.testsDue.length + ' inspection' + (fa.testsDue.length === 1 ? '' : 's') + ' due'} />
       </div>
 

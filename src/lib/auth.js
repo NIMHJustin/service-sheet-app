@@ -84,6 +84,21 @@ export async function token() {
   }
 }
 
+// Token for sending the shop "ready to ship" email. Never prompts: if Mail.Send has not been
+// granted yet (or the sign-in lapsed), it fails and the upload carries on without the email.
+export async function mailToken() {
+  await init();
+  const acc = account();
+  try {
+    const res = await pca.acquireTokenSilent({ scopes: AUTH.mailScopes, account: acc });
+    return res.accessToken;
+  } catch (e) {
+    const err = new Error('the app is not yet allowed to send email (Mail.Send permission in Entra)' + (e?.errorCode ? ': ' + e.errorCode : ''));
+    err.name = 'MailNotAllowed';
+    throw err;
+  }
+}
+
 export async function renewSignIn() {
   await init();
   await pca.acquireTokenRedirect({ scopes: AUTH.scopes, account: account() || undefined });

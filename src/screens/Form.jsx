@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { sections, SITE_FIELDS, SERVICE_TYPES, LOCATIONS } from '../data/forms.js';
+import { SHOP_READY_EMAIL } from '../config.js';
 import { LISTS, CHECK_CHOICES, TECHNICIANS } from '../data/lists.js';
 import { CATALOG as PARTS } from '../lib/partsFind.js';
 import {
@@ -92,7 +93,7 @@ function JobType({ rec, change }) {
           {SERVICE_TYPES.map((x) => <button type="button" key={x} aria-pressed={type === x} onClick={() => set('serviceType', x)}>{x}</button>)}
         </div>
       </div>
-      {loc === 'Shop' && <p class="muted" style="margin:0">For shop work, enter the customer who sent the unit in as the site.</p>}
+      {loc === 'Shop' && <p class="muted" style="margin:0">For shop work, enter the customer who sent the unit in as the site.{rec.mode !== 'full' ? ' When this record uploads, ' + SHOP_READY_EMAIL.to.join(', ') + ' (cc ' + SHOP_READY_EMAIL.cc.join(', ') + ') is emailed that the vaporizer is ready to ship back, with a link to the certificate.' : ''}</p>}
     </section>
   );
 }

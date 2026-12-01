@@ -5,6 +5,8 @@ export const AUTH = {
   clientId: '3d3410ae-c96f-4147-83d7-dcc25c58b348',
   tenantId: '10109337-8f3a-4a1c-be74-4921905f225e',
   scopes: ['https://graph.microsoft.com/Sites.Selected', 'User.Read'],
+  // Asked for separately so uploads never depend on it; needs admin consent in Entra.
+  mailScopes: ['https://graph.microsoft.com/Mail.Send'],
 };
 
 export const SHAREPOINT = {
@@ -16,6 +18,10 @@ export const SHAREPOINT = {
   fleetList: 'Fleet Vaporizers',
   movesList: 'Fleet Movements',
 };
+
+// Who is emailed when a vaporizer-only shop service uploads: the unit is ready to ship back.
+// Sent from the technician's own mailbox (needs the Mail.Send permission on the app registration).
+export const SHOP_READY_EMAIL = { to: ['marie@vetequip.com'], cc: ['bob@vetequip.com'] };
 
 // Where fleet units sit when they are not out: shown as their location.
 export const HOME_LOCATION = 'VetEquip';

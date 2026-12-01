@@ -219,7 +219,7 @@ export function App() {
         .sort((a, b) => (a.submittedAt || '').localeCompare(b.submittedAt || ''));
       for (const r of pending) {
         await uploadRecord({ ...r, status: 'uploading' }, {
-          graph, cache,
+          graph, cache, mailGraph: makeGraph(auth.mailToken),
           getFile: store.getFile,
           save: store.saveRecord,
           makePdf: makePdfBlob,

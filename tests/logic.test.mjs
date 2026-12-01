@@ -100,8 +100,8 @@ function columnRoute(u, recordCols) {
   return null;
 }
 
-function fakeSharePoint({ failRecordOnce = false, duplicate = false, recordCols = cols(RECORD_COLUMNS) } = {}) {
-  const state = { files: {}, records: [], parts: [], patched: 0, failed: false };
+function fakeSharePoint({ failRecordOnce = false, duplicate = false, recordCols = cols(RECORD_COLUMNS), mailFails = false } = {}) {
+  const state = { files: {}, records: [], parts: [], patched: 0, failed: false, mail: [] };
   const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const fetchImpl = async (url, opts) => {
     const u = decodeURIComponent(url);
@@ -113,6 +113,10 @@ function fakeSharePoint({ failRecordOnce = false, duplicate = false, recordCols 
       const path = u.split('/root:/')[1].split(':/content')[0];
       state.files[path] = true;
       return json(201, { id: 'F' + Object.keys(state.files).length, webUrl: 'https://sp/' + path });
+    }
+    if (opts.method === 'POST' && u.endsWith('/me/sendMail')) {
+      if (mailFails) return json(403, { error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } });
+      state.mail.push(JSON.parse(opts.body).message); return new Response(null, { status: 202 });
     }
     if (opts.method === 'PATCH' && u.includes('/listItem/fields')) { state.patched++; return json(200, {}); }
     if (opts.method === 'POST' && u.includes('/lists/L1/items')) {
@@ -257,4 +261,36 @@ test('errors name the step that failed', async () => {
   const { d } = deps(sp.graph);
   const out = await uploadRecord({ ...structuredClone(samples.cedars), id: '1', status: 'pending' }, d);
   assert.match(out.error, /^Saving the record: SharePoint error 500/);
+});
+
+test('a vaporizer-only shop record emails Marie, cc Bob, once, with the PDF link', async () => {
+  const sp = fakeSharePoint();
+  const { d } = deps(sp.graph);
+  const vap = Object.values(samples).find((x) => x.mode === 'vap');
+  const rec = { ...structuredClone(vap), id: '9', status: 'pending', location: 'Shop', parts: [] };
+  const out = await uploadRecord(rec, d);
+  assert.equal(out.status, 'uploaded', out.error);
+  assert.equal(sp.state.mail.length, 1);
+  const m = sp.state.mail[0];
+  assert.deepEqual(m.toRecipients.map((r) => r.emailAddress.address), ['marie@vetequip.com']);
+  assert.deepEqual(m.ccRecipients.map((r) => r.emailAddress.address), ['bob@vetequip.com']);
+  assert.ok(m.subject.includes(rec.values.vSn) && m.subject.includes(rec.values.facility), m.subject);
+  assert.ok(m.body.content.includes('href="' + out.progress.pdf.webUrl + '"'));
+  assert.ok(m.body.content.includes('ready to be sent back'));
+  await uploadRecord({ ...out, status: 'pending' }, d);
+  assert.equal(sp.state.mail.length, 1);
+});
+
+test('no email for field work, machine records or imports; a mail failure does not block the upload', async () => {
+  const sp = fakeSharePoint();
+  const { d } = deps(sp.graph);
+  const vap = Object.values(samples).find((x) => x.mode === 'vap');
+  await uploadRecord({ ...structuredClone(vap), id: '1', status: 'pending', location: 'Field', parts: [] }, d);
+  await uploadRecord({ ...structuredClone(samples.cedars), id: '2', status: 'pending', location: 'Shop' }, d);
+  await uploadRecord({ ...structuredClone(vap), tn: 'JH250101A', id: '3', status: 'pending', location: 'Shop', imported: true, parts: [] }, d);
+  assert.equal(sp.state.mail.length, 0);
+  const sp2 = fakeSharePoint({ mailFails: true });
+  const out = await uploadRecord({ ...structuredClone(vap), id: '4', status: 'pending', location: 'Shop', parts: [] }, deps(sp2.graph).d);
+  assert.equal(out.status, 'uploaded', out.error);
+  assert.ok(out.notes.some((n) => n.includes('was not sent')), out.notes.join('|'));
 });

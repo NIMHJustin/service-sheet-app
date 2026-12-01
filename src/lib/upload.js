@@ -2,10 +2,10 @@
 // Each finished step is saved on the record, so an interrupted upload resumes where it stopped
 // and never creates a second copy of anything.
 
-import { SHAREPOINT } from '../config.js';
+import { SHAREPOINT, SHOP_READY_EMAIL } from '../config.js';
 import { encodePath, GraphError } from './graph.js';
 import { recordFields, partFields, certificateFields } from './fields.js';
-import { certificateFileName, certificateFolder, safeName } from './calc.js';
+import { certificateFileName, certificateFolder, safeName, readingStats, tolerancePct, usDate } from './calc.js';
 import { recordFleetService } from './fleet.js';
 import { loadColumns, mapFields, missingColumns, missingMessage, RECORD_COLUMNS, PART_COLUMNS, CERTIFICATE_COLUMNS } from './columns.js';
 
@@ -96,6 +96,37 @@ export async function existingTrackingNumbers(graph, cache) {
     next = res['@odata.nextLink'] || null;
   }
   return out;
+}
+
+export function needsShopEmail(rec) {
+  return rec.mode !== 'full' && rec.location === 'Shop' && !rec.imported;
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function shopReadyEmail(rec, pdfUrl) {
+  const v = rec.values || {};
+  const sn = v.vSn || 'no serial';
+  const facility = v.facility || 'Unknown facility';
+  const stats = readingStats(rec.readings || {}, tolerancePct(v));
+  const result = stats.failed ? stats.failed + ' output reading' + (stats.failed === 1 ? '' : 's') + ' out of tolerance' : 'All output readings within tolerance';
+  const rows = [
+    ['Facility', facility],
+    ['Vaporizer', [v.vMfr, v.vModel].filter(Boolean).join(' ') + ' · SN ' + sn],
+    ['Service', (rec.serviceType || 'Efficacy test') + ' · ' + usDate(rec.date) + ' · ' + (rec.tech || '')],
+    ['Tracking number', rec.tn],
+    ['Result', result],
+  ];
+  const body = '<p>The vaporizer below has been serviced in the shop and is ready to be sent back to the customer.</p>'
+    + '<table cellpadding="4" style="border-collapse:collapse">' + rows.map(([k, x]) => '<tr><td style="color:#555">' + esc(k) + '</td><td><b>' + esc(x) + '</b></td></tr>').join('') + '</table>'
+    + (pdfUrl ? '<p><a href="' + esc(pdfUrl) + '">Open the service certificate (PDF) in SharePoint</a></p>' : '')
+    + '<p style="color:#777;font-size:12px">Sent automatically by the Service Sheet app.</p>';
+  return {
+    subject: 'Ready to ship: ' + facility + ' - vaporizer SN ' + sn,
+    body: { contentType: 'HTML', content: body },
+    toRecipients: SHOP_READY_EMAIL.to.map((a) => ({ emailAddress: { address: a } })),
+    ccRecipients: SHOP_READY_EMAIL.cc.map((a) => ({ emailAddress: { address: a } })),
+  };
 }
 
 // deps: { graph, cache, getFile(id) -> Blob, save(rec), makePdf(rec) -> Blob, onStep(rec, text) }
@@ -199,6 +230,20 @@ export async function uploadRecord(input, deps) {
       const updated = await (deps.fleetService || recordFleetService)(deps.graph, rec);
       rec.progress.fleet = updated ? updated.sn : 'not a fleet unit';
       await step('Fleet checked');
+    }
+
+    // 6. Shop vaporizer done: tell the office it is ready to ship back. Never blocks the upload.
+    if (!rec.progress.email && needsShopEmail(rec)) {
+      await step('Emailing ' + SHOP_READY_EMAIL.to.join(', '));
+      try {
+        await (deps.mailGraph || deps.graph).post('/me/sendMail', { message: shopReadyEmail(rec, rec.progress.pdf.webUrl), saveToSentItems: true });
+        rec.progress.email = new Date().toISOString();
+      } catch (e) {
+        if (e?.name === 'Offline') throw e;
+        rec.progress.email = 'failed';
+        notes.add('The "ready to ship" email to ' + SHOP_READY_EMAIL.to.join(', ') + ' was not sent (' + explain(e) + '). Please let them know.');
+      }
+      await step('Email step done');
     }
 
     rec.status = 'uploaded';

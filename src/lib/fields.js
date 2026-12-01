@@ -75,9 +75,11 @@ export function recordFields(record, certificateUrl) {
     f['Out1LPM_' + n] = parseNum(r['a' + n]) ?? undefined;
     f['Out4LPM_' + n] = parseNum(r['b' + n]) ?? undefined;
   }
+  // Always sent, even for vaporizer-only records: left blank, SharePoint fills a Yes/No column
+  // with its default, which is Yes.
+  f.ConcentratorPresent = full && !!record.toggles?.conc;
+  f.AbsorberPresent = full && !!record.toggles?.co2;
   if (full) {
-    f.ConcentratorPresent = !!record.toggles?.conc;
-    f.AbsorberPresent = !!record.toggles?.co2;
     if (record.toggles?.conc) {
       f.ConcMake = txt(v.ocMake);
       f.ConcSN = txt(v.ocSn);

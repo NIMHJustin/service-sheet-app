@@ -64,7 +64,8 @@ test('record fields map to the SharePoint columns', () => {
   assert.equal(vap.LeakVaporizer, 'OK');
   assert.equal(vap.LeakO2, undefined);
   assert.equal(vap.MachineMfr, undefined);
-  assert.equal(vap.ConcentratorPresent, undefined);
+  assert.equal(vap.ConcentratorPresent, false);
+  assert.equal(vap.AbsorberPresent, false);
   const both = recordFields(samples.sareptaBoth, '');
   assert.equal(both.ConcO2Pct, 95);
   assert.equal(both.ConcPsi, 16);
@@ -293,4 +294,12 @@ test('no email for field work, machine records or imports; a mail failure does n
   const out = await uploadRecord({ ...structuredClone(vap), id: '4', status: 'pending', location: 'Shop', parts: [] }, deps(sp2.graph).d);
   assert.equal(out.status, 'uploaded', out.error);
   assert.ok(out.notes.some((n) => n.includes('was not sent')), out.notes.join('|'));
+});
+
+test('vaporizer-only records send No for concentrator and absorber', async () => {
+  const { recordFields } = await import('../src/lib/fields.js');
+  const vap = Object.values(samples).find((x) => x.mode === 'vap');
+  const f = recordFields({ ...structuredClone(vap), toggles: {} }, '');
+  assert.equal(f.ConcentratorPresent, false);
+  assert.equal(f.AbsorberPresent, false);
 });

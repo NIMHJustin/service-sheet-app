@@ -303,3 +303,24 @@ test('vaporizer-only records send No for concentrator and absorber', async () =>
   assert.equal(f.ConcentratorPresent, false);
   assert.equal(f.AbsorberPresent, false);
 });
+
+test('no ready-to-ship email for a shop vaporizer that failed a reading or a checklist item', async () => {
+  const sp = fakeSharePoint();
+  const { d } = deps(sp.graph);
+  const vap = Object.values(samples).find((x) => x.mode === 'vap');
+  const { passedAllTesting } = await import('../src/lib/upload.js');
+  assert.ok(passedAllTesting(vap));
+  const badItem = structuredClone(vap);
+  const ck = (await import('../src/data/forms.js')).checklistItems(badItem)[0];
+  badItem.values[ck.id] = 'Fail';
+  const badReading = structuredClone(vap);
+  const k = Object.keys(badReading.readings).find((x) => /^a/.test(x) && badReading.readings[x] !== '' && badReading.readings[x] != null);
+  badReading.readings[k] = '9.9';
+  const none = { ...structuredClone(vap), readings: {} };
+  for (const [i, r] of [badItem, badReading, none].entries()) {
+    assert.equal(passedAllTesting(r), false, 'case ' + i);
+    const out = await uploadRecord({ ...r, tn: 'JH2612' + i + '0A', id: 'x' + i, status: 'pending', location: 'Shop', parts: [] }, d);
+    assert.equal(out.status, 'uploaded', out.error);
+  }
+  assert.equal(sp.state.mail.length, 0);
+});

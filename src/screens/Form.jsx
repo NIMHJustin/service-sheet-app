@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { sections, SITE_FIELDS, SERVICE_TYPES, LOCATIONS } from '../data/forms.js';
 import { SHOP_READY_EMAIL } from '../config.js';
+import { passedAllTesting } from '../lib/upload.js';
 import { LISTS, CHECK_CHOICES, TECHNICIANS } from '../data/lists.js';
 import { CATALOG as PARTS } from '../lib/partsFind.js';
 import {
@@ -93,7 +94,7 @@ function JobType({ rec, change }) {
           {SERVICE_TYPES.map((x) => <button type="button" key={x} aria-pressed={type === x} onClick={() => set('serviceType', x)}>{x}</button>)}
         </div>
       </div>
-      {loc === 'Shop' && <p class="muted" style="margin:0">For shop work, enter the customer who sent the unit in as the site.{rec.mode !== 'full' ? ' When this record uploads, ' + SHOP_READY_EMAIL.to.join(', ') + ' (cc ' + SHOP_READY_EMAIL.cc.join(', ') + ') is emailed that the vaporizer is ready to ship back, with a link to the certificate.' : ''}</p>}
+      {loc === 'Shop' && <p class="muted" style="margin:0">For shop work, enter the customer who sent the unit in as the site.{rec.mode !== 'full' ? ' If the vaporizer passes all testing, ' + SHOP_READY_EMAIL.to.join(', ') + ' (cc ' + SHOP_READY_EMAIL.cc.join(', ') + ') is emailed on upload that it is ready to ship back, with a link to the certificate. A failed unit sends no email.' : ''}</p>}
     </section>
   );
 }
@@ -348,6 +349,9 @@ function Review({ rec, change, tn, preview }) {
     ['Record type', rec.mode === 'full' ? 'Machine + vaporizer' : 'Vaporizer only'],
     ['Work done', (rec.location || 'Field') === 'Shop' ? 'In the shop' : 'In the field'],
     ['Service type', rec.serviceType || 'Efficacy test'],
+    ...(rec.mode !== 'full' && rec.location === 'Shop' ? [
+      ['Ready-to-ship email', passedAllTesting(rec) ? 'Will be sent to ' + SHOP_READY_EMAIL.to.join(', ') + ' on upload' : 'Not sent: the vaporizer has not passed all testing'],
+    ] : []),
     ['Facility', rec.values.facility || 'Not entered', !rec.values.facility],
     ['Vaporizer serial number', rec.values.vSn || 'Not entered', !rec.values.vSn],
     ...(rec.mode === 'full' ? [

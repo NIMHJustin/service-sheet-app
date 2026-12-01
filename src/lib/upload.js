@@ -5,7 +5,7 @@
 import { SHAREPOINT, SHOP_READY_EMAIL } from '../config.js';
 import { encodePath, GraphError } from './graph.js';
 import { recordFields, partFields, certificateFields } from './fields.js';
-import { certificateFileName, certificateFolder, safeName, readingStats, tolerancePct, usDate } from './calc.js';
+import { certificateFileName, certificateFolder, safeName, readingStats, tolerancePct, usDate, itemsFailed } from './calc.js';
 import { recordFleetService } from './fleet.js';
 import { loadColumns, mapFields, missingColumns, missingMessage, RECORD_COLUMNS, PART_COLUMNS, CERTIFICATE_COLUMNS } from './columns.js';
 
@@ -98,8 +98,15 @@ export async function existingTrackingNumbers(graph, cache) {
   return out;
 }
 
+// Only a unit that passed everything is ready to ship: readings entered and all within
+// tolerance, and no checklist item marked Fail.
+export function passedAllTesting(rec) {
+  const stats = readingStats(rec.readings || {}, tolerancePct(rec.values || {}));
+  return stats.entered > 0 && stats.failed === 0 && itemsFailed(rec) === 0;
+}
+
 export function needsShopEmail(rec) {
-  return rec.mode !== 'full' && rec.location === 'Shop' && !rec.imported;
+  return rec.mode !== 'full' && rec.location === 'Shop' && !rec.imported && passedAllTesting(rec);
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -108,8 +115,7 @@ export function shopReadyEmail(rec, pdfUrl) {
   const v = rec.values || {};
   const sn = v.vSn || 'no serial';
   const facility = v.facility || 'Unknown facility';
-  const stats = readingStats(rec.readings || {}, tolerancePct(v));
-  const result = stats.failed ? stats.failed + ' output reading' + (stats.failed === 1 ? '' : 's') + ' out of tolerance' : 'All output readings within tolerance';
+  const result = 'Passed: all output readings within tolerance, no checklist failures';
   const rows = [
     ['Facility', facility],
     ['Vaporizer', [v.vMfr, v.vModel].filter(Boolean).join(' ') + ' · SN ' + sn],

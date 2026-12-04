@@ -235,9 +235,11 @@ function Readings({ rec, change }) {
 
 function Notes({ rec, change }) {
   const [q, setQ] = useState('');
+  const [browse, setBrowse] = useState(false);
   const tokens = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const all = tokens.length ? PARTS.filter((p) => tokens.every((t) => (p[0] + ' ' + p[1]).toLowerCase().includes(t))) : [];
-  const hits = all.slice(0, 6);
+  // Every match is listed (scrolls inside the card); with no search, Browse lists the whole catalog.
+  const all = tokens.length ? PARTS.filter((p) => tokens.every((t) => (p[0] + ' ' + p[1]).toLowerCase().includes(t))) : browse ? PARTS : [];
+  const open = tokens.length > 0 || browse;
   const addPart = (no, desc, price) => {
     change((r) => {
       const i = r.parts.findIndex((x) => x.no === no && x.desc === desc);
@@ -245,6 +247,7 @@ function Notes({ rec, change }) {
       return { ...r, parts };
     });
     setQ('');
+    setBrowse(false);
   };
   const setQty = (i, d) => change((r) => ({ ...r, parts: r.parts.map((x, j) => (j === i ? { ...x, qty: Math.max(1, x.qty + d) } : x)) }));
   const removePart = (i) => change((r) => ({ ...r, parts: r.parts.filter((_, j) => j !== i) }));
@@ -276,10 +279,17 @@ function Notes({ rec, change }) {
       <section class="card">
         <label for="partSearch"><h2>Parts used</h2></label>
         <p class="muted" style="margin:0">Search the price list for parts used on this unit during this visit. Parts and prices print on the certificate.</p>
-        <input id="partSearch" class="input" type="search" autocomplete="off" placeholder="e.g. 171434 or tubing" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
-        {tokens.length > 0 && (
+        <div style="display:flex;gap:10px;align-items:center">
+          <input id="partSearch" class="input" style="flex:1;min-width:0;width:auto" type="search" autocomplete="off" placeholder="e.g. 171434, wick or seal" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+          <button type="button" class="btn" aria-pressed={browse && !tokens.length} onClick={() => { setQ(''); setBrowse(!(browse && !tokens.length)); }}>{browse && !tokens.length ? 'Close list' : 'Browse all parts'}</button>
+        </div>
+        {open && (
           <div class="hits">
-            {hits.map((h) => (
+            <div class="hit hits-head">
+              <span class="grow muted">{!all.length ? 'No match in the price list.' : tokens.length ? all.length + ' match' + (all.length === 1 ? '' : 'es') + (all.length > 8 ? '. Scroll to see them all, or keep typing to narrow.' : '.') : 'All ' + all.length + ' parts, vaporizer parts first. Scroll, or type to search.'}</span>
+            </div>
+            <div class="hits-list">
+            {all.map((h) => (
               <div class="hit" key={h[0] + '|' + h[1]}>
                 <span class="no">{h[0]}</span>
                 <span class="desc">{h[1]}</span>
@@ -287,10 +297,11 @@ function Notes({ rec, change }) {
                 <button type="button" class="btn small" aria-label={'Add ' + h[0] + ' ' + h[1]} onClick={() => addPart(h[0], h[1], h[2])}>Add</button>
               </div>
             ))}
-            <div class="hit">
-              <span class="grow muted">{!all.length ? 'No match in the price list.' : all.length > 6 ? 'Showing 6 of ' + all.length + ' matches. Keep typing to narrow.' : all.length + ' match' + (all.length === 1 ? '' : 'es') + '.'}</span>
-              <button type="button" class="btn small" onClick={() => addPart('Custom', q.trim(), null)}>Add as custom line</button>
             </div>
+            {tokens.length > 0 && <div class="hit">
+              <span class="grow muted">Not in the list?</span>
+              <button type="button" class="btn small" onClick={() => addPart('Custom', q.trim(), null)}>Add "{q.trim()}" as custom line</button>
+            </div>}
           </div>
         )}
         {rec.parts.map((p, i) => (

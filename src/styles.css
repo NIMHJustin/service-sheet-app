@@ -103,6 +103,10 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .hits { display: flex; flex-direction: column; border: 1px solid var(--soft); border-radius: 8px; }
 .hit { display: flex; align-items: center; gap: 14px; padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--faint); }
 .hit:last-child { border-bottom: none; }
+.hits-list { max-height: min(440px, 55vh); overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--faint); }
+.hits-list:last-child { border-bottom: none; }
+.hits-list .hit:last-child { border-bottom: none; }
+.hits-head { background: var(--faint); }
 .hit .no { width: 76px; flex: none; font-weight: 600; }
 .hit .desc { flex-grow: 1; min-width: 0; }
 .part { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border: 1px solid var(--soft); border-radius: 8px; flex-wrap: wrap; }

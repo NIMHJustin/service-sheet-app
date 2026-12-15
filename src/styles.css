@@ -185,3 +185,13 @@ table.imp input[type=checkbox] { width: 22px; height: 22px; }
 .chip-part button { border: none; background: none; width: 26px; height: 26px; font-size: 16px; color: inherit; border-radius: 50%; }
 
 main.page > *, .pane-body > * { flex-shrink: 0; }
+
+/* Open jobs and billing */
+.job { padding: 10px 0; border-top: 1px solid var(--faint); }
+.job:first-of-type { border-top: none; }
+.finish { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 14px; border: 1px solid var(--soft); border-radius: 10px; background: #fafbfc; }
+table.bill { border-collapse: collapse; width: 100%; font-size: 15px; }
+table.bill td { padding: 4px 12px 4px 0; vertical-align: top; }
+table.bill td.num { text-align: right; white-space: nowrap; padding-right: 0; }
+table.bill td:first-child, table.bill td:nth-child(3) { white-space: nowrap; }
+table.bill tr.tot td { border-top: 1px solid var(--soft); font-weight: 600; }

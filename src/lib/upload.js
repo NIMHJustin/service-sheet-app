@@ -65,6 +65,11 @@ function explain(e) {
   return e?.message || String(e);
 }
 
+function explainMail(e) {
+  if (e instanceof GraphError) return 'Outlook would not send it (' + e.status + (e.status === 403 ? ', check the Mail.Send permission in Entra' : ': ' + (e.message || '')) + ')';
+  return e?.message || String(e);
+}
+
 async function findRecordItem(graph, listId, tn, vapSnName = 'VapSN') {
   const res = await graph.get(
     site() + '/lists/' + listId + '/items?$expand=fields($select=Title,' + vapSnName + ")&$filter=fields/Title eq '" + tn.replace(/'/g, "''") + "'",
@@ -247,7 +252,7 @@ export async function uploadRecord(input, deps) {
       } catch (e) {
         if (e?.name === 'Offline') throw e;
         rec.progress.email = 'failed';
-        notes.add('The "ready to ship" email to ' + SHOP_READY_EMAIL.to.join(', ') + ' was not sent (' + explain(e) + '). Please let them know.');
+        notes.add('The "ready to ship" email to ' + SHOP_READY_EMAIL.to.join(', ') + ' was not sent (' + explainMail(e) + '). Please let them know.');
       }
       await step('Email step done');
     }
@@ -270,5 +275,32 @@ export async function uploadRecord(input, deps) {
     await deps.save(rec);
     deps.onStep?.(rec, rec.error);
     return rec;
+  }
+}
+
+// Billing email for a finished job, once all its records have uploaded.
+// Returns the job with status 'sent', or 'failed' and a message. Offline and sign-in errors are thrown.
+export async function sendBillingJob(job, recs, deps) {
+  const { billingEmail } = await import('./billing.js');
+  const links = [];
+  try {
+    const t = await resolveTargets(deps.graph, deps.cache);
+    const folders = [...new Set(recs.map((r) => certificateFolder(r)))];
+    for (const f of folders) {
+      const item = await deps.graph.get('/drives/' + t.driveId + '/root:/' + encodePath(f) + '?$select=webUrl');
+      if (item?.webUrl) links.push({ label: job.facility + ' reports' + (folders.length > 1 ? ' (' + f.slice(0, 4) + ')' : ''), url: item.webUrl });
+    }
+  } catch (e) {
+    if (e?.name === 'SignInNeeded' || e?.name === 'Offline') throw e;
+  }
+  if (!links.length) {
+    for (const r of recs) if (r.progress?.pdf?.webUrl) links.push({ label: r.tn, url: r.progress.pdf.webUrl });
+  }
+  try {
+    await (deps.mailGraph || deps.graph).post('/me/sendMail', { message: billingEmail(job, recs, links), saveToSentItems: true });
+    return { ...job, status: 'sent', sentAt: new Date().toISOString(), error: null };
+  } catch (e) {
+    if (e?.name === 'Offline') throw e;
+    return { ...job, status: 'failed', error: explainMail(e) };
   }
 }

@@ -76,6 +76,18 @@ export function newId() {
   return 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
+// ----- billing: finished jobs whose email is waiting, sent or failed -----
+
+const billingKv = createStore('service-sheet-billing', 'kv');
+
+export async function getJobs() {
+  return (await get('jobs', billingKv)) || [];
+}
+
+export async function setJobs(jobs) {
+  await set('jobs', jobs, billingKv);
+}
+
 // ----- fleet: downloaded copy of the Fleet Vaporizers list, and the queue of changes made here -----
 
 const fleetKv = createStore('service-sheet-fleet', 'kv');

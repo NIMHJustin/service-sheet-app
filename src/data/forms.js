@@ -16,6 +16,9 @@ export function sections(mode) {
         ['city', 'City', 'in'], ['state', 'State', 'in', 'states'], ['zip', 'Zip', 'in'],
         mode === 'full' ? ['room', 'Room number', 'in'] : ['phone', 'Phone', 'in'],
       ],
+    }, {
+      title: 'Billing', note: 'Only when this unit is billed to its own person or PO, as at universities. Change it for each unit; Lock site does not keep it.',
+      fields: [['billTo', 'Bill to (person or lab)', 'in', 'payers'], ['po', 'PO #', 'in', 'payerPos']],
     }],
   };
   const machine = {

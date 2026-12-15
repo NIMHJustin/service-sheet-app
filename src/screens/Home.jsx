@@ -5,7 +5,7 @@ const when = (iso) => {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 };
 
-export function Home({ start, resume, discard, drafts, lock, setLock, lastSite, records, goOutbox, fleetAlerts, goFleet, goImport }) {
+export function Home({ start, resume, discard, drafts, lock, setLock, lastSite, records, goOutbox, fleetAlerts, goFleet, goImport, jobs }) {
   const waiting = records.filter((r) => r.status === 'pending' || r.status === 'uploading' || r.status === 'error').length;
   const uploaded = records.filter((r) => r.status === 'uploaded').length;
   const lockedName = lock ? [lock.values.facility, lock.values.city, lock.values.state].filter(Boolean).join(', ') : '';
@@ -44,6 +44,8 @@ export function Home({ start, resume, discard, drafts, lock, setLock, lastSite, 
           </button>
         </div>
       )}
+
+      {jobs}
 
       {drafts.length > 0 && (
         <section class="card">

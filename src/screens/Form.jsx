@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { sections, SITE_FIELDS, SERVICE_TYPES, LOCATIONS } from '../data/forms.js';
 import { SHOP_READY_EMAIL } from '../config.js';
+import { knownPayers } from '../lib/billing.js';
 import { passedAllTesting } from '../lib/upload.js';
 import { LISTS, CHECK_CHOICES, TECHNICIANS } from '../data/lists.js';
 import { CATALOG as PARTS } from '../lib/partsFind.js';
@@ -56,7 +57,7 @@ export function Form({ rec, change, lock, setLock, records, close, submit, previ
           {cur.key === 'site' && <JobType rec={rec} change={change} />}
           {cur.key === 'site' && <SiteLock rec={rec} lock={lock} setLock={setLock} />}
           {cur.key === 'vap' && <FleetNote rec={rec} change={change} units={fleetUnits} />}
-          {cur.kind === 'fields' && <FieldsSection sec={cur} rec={rec} change={change} lock={lock} />}
+          {cur.kind === 'fields' && <FieldsSection sec={cur} rec={rec} change={change} lock={lock} payers={cur.key === 'site' ? knownPayers(records, rec.values.facility) : []} />}
           {cur.kind === 'output' && <Readings rec={rec} change={change} />}
           {cur.kind === 'notes' && <Notes rec={rec} change={change} />}
           {cur.kind === 'review' && <Review rec={rec} change={change} tn={tnPreview} preview={() => preview(tnPreview)} />}
@@ -122,7 +123,7 @@ function SiteLock({ rec, lock, setLock }) {
   );
 }
 
-function FieldsSection({ sec, rec, change, lock }) {
+function FieldsSection({ sec, rec, change, lock, payers = [] }) {
   const on = sec.toggle ? !!rec.toggles[sec.toggle.key] : true;
   const setToggle = (v) => change((r) => ({ ...r, toggles: { ...r.toggles, [sec.toggle.key]: v } }));
   return (
@@ -141,8 +142,9 @@ function FieldsSection({ sec, rec, change, lock }) {
       {on && sec.groups.map((g) => (
         <section class="card" key={g.title}>
           <h2>{g.title}</h2>
+          {g.note && <p class="muted" style="margin:0">{g.note}</p>}
           <div class="grid2">
-            {g.fields.map((f) => <Field key={f[0]} f={f} group={g.title} rec={rec} change={change} locked={!!lock && SITE_FIELDS.includes(f[0])} />)}
+            {g.fields.map((f) => <Field key={f[0]} f={f} group={g.title} rec={rec} change={change} locked={!!lock && SITE_FIELDS.includes(f[0])} payers={payers} />)}
           </div>
         </section>
       ))}
@@ -150,12 +152,22 @@ function FieldsSection({ sec, rec, change, lock }) {
   );
 }
 
-function Field({ f, group, rec, change, locked }) {
+function Field({ f, group, rec, change, locked, payers = [] }) {
   const [id, label, type, listKey] = f;
   const v = rec.values[id] || '';
-  const set = (val) => change((r) => ({ ...r, values: { ...r.values, [id]: val } }));
+  const set = (val) => change((r) => {
+    const values = { ...r.values, [id]: val };
+    // Picking a known person fills in their PO #.
+    if (id === 'billTo') {
+      const p = payers.find((x) => x.billTo.toLowerCase() === String(val).trim().toLowerCase());
+      if (p?.po && !String(r.values.po || '').trim()) values.po = p.po;
+    }
+    return { ...r, values };
+  });
   if (type === 'in') {
-    const opts = LISTS[listKey] || [];
+    const opts = listKey === 'payers' ? payers.map((p) => p.billTo).filter(Boolean)
+      : listKey === 'payerPos' ? [...new Set(payers.map((p) => p.po).filter(Boolean))]
+      : LISTS[listKey] || [];
     return (
       <div class="field">
         <label for={'f_' + id}>{label}</label>
@@ -364,6 +376,7 @@ function Review({ rec, change, tn, preview }) {
       ['Ready-to-ship email', passedAllTesting(rec) ? 'Will be sent to ' + SHOP_READY_EMAIL.to.join(', ') + ' on upload' : 'Not sent: the vaporizer has not passed all testing'],
     ] : []),
     ['Facility', rec.values.facility || 'Not entered', !rec.values.facility],
+    ...((rec.values.billTo || rec.values.po) ? [['Bill to', [rec.values.billTo, rec.values.po ? 'PO# ' + rec.values.po : ''].filter(Boolean).join(' - ')]] : []),
     ['Vaporizer serial number', rec.values.vSn || 'Not entered', !rec.values.vSn],
     ...(rec.mode === 'full' ? [
       ['O2 concentrator', rec.toggles.conc ? 'Present' + (rec.values.ocPct ? ', ' + rec.values.ocPct + '% at 2 LPM' : '') + (rec.values.ocPsi ? ', ' + rec.values.ocPsi + ' psi' : '') : 'Not present'],

@@ -7,7 +7,7 @@ const STATUS = {
   error: ['Needs attention', 'error'],
 };
 
-export function Outbox({ records, online, account, authReady, signInNeeded, uploading, note, upload, signIn, signOut, retry, remove, view, newRecord, fleetWaiting = 0 }) {
+export function Outbox({ records, online, account, authReady, signInNeeded, uploading, note, upload, signIn, signOut, retry, remove, view, newRecord, fleetWaiting = 0, jobs }) {
   const sorted = records.slice().sort((a, b) => (b.submittedAt || '').localeCompare(a.submittedAt || ''));
   const waiting = records.filter((r) => r.status === 'pending' || r.status === 'uploading').length + fleetWaiting;
   let msg;
@@ -38,6 +38,7 @@ export function Outbox({ records, online, account, authReady, signInNeeded, uplo
       )}
       <p class="muted" style="margin:0;font-size:16px" role="status">{msg}</p>
       {fleetWaiting > 0 && <p class="muted" style="margin:0">Includes {fleetWaiting} fleet change{fleetWaiting === 1 ? '' : 's'}; see the Fleet screen.</p>}
+      {jobs}
 
       {sorted.map((r) => {
         const [label, cls] = STATUS[r.status] || STATUS.pending;

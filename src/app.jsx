@@ -5,7 +5,9 @@ import { DEFAULT_FEES, DASHBOARD_USERS } from './config.js';
 import * as store from './lib/store.js';
 import * as auth from './lib/auth.js';
 import { makeGraph } from './lib/graph.js';
-import { uploadRecord } from './lib/upload.js';
+import { uploadRecord, sendBillingJob } from './lib/upload.js';
+import { openJobs, facilityKey } from './lib/billing.js';
+import { Jobs } from './screens/Jobs.jsx';
 import { certificateBlob } from './lib/pdf.js';
 import { loadLogo } from './lib/logo.js';
 import { nextTrackingNumber, todayIso, certificateFileName } from './lib/calc.js';
@@ -71,6 +73,7 @@ export function App() {
   const [update, setUpdate] = useState(null);
   const [fleet, setFleetState] = useState({ units: [], syncedAt: null, missing: false });
   const [fleetQueue, setFleetQueueState] = useState([]);
+  const [jobs, setJobsState] = useState([]);
   const online = useOnline();
   const saveTimer = useRef(null);
   const busy = useRef(false);
@@ -80,12 +83,25 @@ export function App() {
   useEffect(() => {
     (async () => {
       await store.requestPersistence();
-      // Tidy up: uploaded records are kept on the tablet for 30 days, then removed.
       const all = await store.allRecords();
+      // Billing started with this version: records already on the tablet were billed the old way.
+      if (!store.setting('billingStart', null)) {
+        for (const r of all) if (r.status !== 'draft' && !r.billing) { r.billing = { legacy: true }; await store.saveRecord(r); }
+        store.setSetting('billingStart', new Date().toISOString());
+      }
+      const jobList = await store.getJobs();
+      setJobsState(jobList);
+      // Tidy up: uploaded records are kept on the tablet for 30 days, then removed,
+      // but never while they still belong to a job that has not been billed.
+      const unsentJobs = new Set(jobList.filter((j) => j.status !== 'sent').map((j) => j.id));
       const cutoff = Date.now() - KEEP_UPLOADED_DAYS * 864e5;
       for (const r of all) {
-        if (r.status === 'uploaded' && r.uploadedAt && Date.parse(r.uploadedAt) < cutoff) await store.deleteRecord(r.id);
+        const billed = r.billing && (r.billing.legacy || !unsentJobs.has(r.billing.jobId));
+        if (r.status === 'uploaded' && billed && r.uploadedAt && Date.parse(r.uploadedAt) < cutoff) await store.deleteRecord(r.id);
       }
+      // Sent jobs are kept 60 days so "additional billing" can be recognized.
+      const keepJobs = jobList.filter((j) => j.status !== 'sent' || Date.now() - Date.parse(j.sentAt) < 60 * 864e5);
+      if (keepJobs.length !== jobList.length) { await store.setJobs(keepJobs); setJobsState(keepJobs); }
       await refresh();
       setFleetState(await store.getFleet());
       setFleetQueueState(await store.getFleetQueue());
@@ -118,14 +134,14 @@ export function App() {
     });
   };
 
-  const start = (mode, keepSite) => {
+  const start = (mode, keepSite, siteValues) => {
     const values = {};
-    const src = lock?.values || (keepSite ? lastSite : null);
+    const src = siteValues || lock?.values || (keepSite ? lastSite : null);
     if (src) for (const k of SITE_FIELDS) if (src[k]) values[k] = src[k];
     const rec = {
       id: store.newId(), mode, status: 'draft', tech, date: todayIso(), createdAt: new Date().toISOString(),
       values, readings: {}, toggles: {}, comments: '', parts: [], fee: DEFAULT_FEES[mode], files: [],
-      noteDraft: {}, noteSent: {}, sec: lock || keepSite ? 1 : 0, serviceType: 'Efficacy test', location: 'Field',
+      noteDraft: {}, noteSent: {}, sec: lock || keepSite || siteValues ? 1 : 0, serviceType: 'Efficacy test', location: 'Field',
     };
     setDraft(rec);
     store.saveRecord(rec).then(refresh);
@@ -156,6 +172,36 @@ export function App() {
     setDraft(null);
     await refresh();
     setScreen('outbox');
+  };
+
+  // ----- billing -----
+  const saveJobs = async (list) => { await store.setJobs(list); setJobsState(list); };
+
+  // Continue an open job: lock its site and start the next unit there.
+  const continueJob = (j) => {
+    const site = {};
+    for (const k of SITE_FIELDS) if (j.lastRecord.values?.[k]) site[k] = j.lastRecord.values[k];
+    setLock({ values: site });
+    start(j.lastRecord.mode || 'vap', false, site);
+  };
+
+  const finishJob = async (j) => {
+    const list = await store.getJobs();
+    const recent = list.some((x) => x.key === j.key && Date.now() - Date.parse(x.finishedAt) < 30 * 864e5);
+    const job = {
+      id: store.newId(), key: j.key, facility: j.facility, tech: j.lastRecord.tech || tech,
+      recordIds: j.records.map((r) => r.id), finishedAt: new Date().toISOString(), status: 'queued', additional: recent,
+    };
+    for (const r of j.records) await store.saveRecord({ ...r, billing: { jobId: job.id } });
+    await saveJobs([...list, job]);
+    if (lock && facilityKey(lock.values?.facility) === j.key) setLock(null);
+    await refresh();
+    if (online && account && !signInNeeded) uploadAll();
+  };
+
+  const retryJob = async (j) => {
+    await saveJobs((await store.getJobs()).map((x) => (x.id === j.id ? { ...x, status: 'queued', error: null } : x)));
+    uploadAll();
   };
 
   // ----- fleet -----
@@ -226,6 +272,17 @@ export function App() {
           onStep: (rec, text) => { setUploadNote(rec.tn + ': ' + text); refresh(); },
         });
       }
+      // Billing emails for finished jobs whose records have all uploaded.
+      let list = await store.getJobs();
+      const byId = new Map((await store.allRecords()).map((r) => [r.id, r]));
+      for (const j of list.filter((x) => x.status === 'queued')) {
+        const recs = j.recordIds.map((id) => byId.get(id)).filter(Boolean);
+        if (!recs.length || recs.some((r) => r.status !== 'uploaded')) continue;
+        setUploadNote('Emailing billing for ' + j.facility);
+        const done = await sendBillingJob(j, recs, { graph, cache, mailGraph: makeGraph(auth.mailToken) });
+        list = list.map((x) => (x.id === j.id ? done : x));
+        await saveJobs(list);
+      }
       await syncFleet(graph);
       setUploadNote('');
       setSignInNeeded(false);
@@ -243,11 +300,13 @@ export function App() {
   const pendingCount = records.filter((r) => r.status === 'pending' || r.status === 'uploading').length;
 
   const fleetWaiting = fleetQueue.filter((a) => !a.error).length;
+  const jobsReady = jobs.filter((j) => j.status === 'queued' && j.recordIds.every((id) => records.find((r) => r.id === id)?.status === 'uploaded')).length;
+  const open = openJobs(records);
 
   // Upload automatically when online, signed in and something is waiting.
   useEffect(() => {
-    if (online && account && (pendingCount || fleetWaiting) && !busy.current && !signInNeeded) uploadAll();
-  }, [online, account, pendingCount, fleetWaiting, signInNeeded, uploadAll]);
+    if (online && account && (pendingCount || fleetWaiting || jobsReady) && !busy.current && !signInNeeded) uploadAll();
+  }, [online, account, pendingCount, fleetWaiting, jobsReady, signInNeeded, uploadAll]);
 
   // Refresh the fleet list once per app start when online.
   const fleetFetched = useRef(false);
@@ -314,6 +373,7 @@ export function App() {
           start={start} resume={resume} discard={discard} drafts={records.filter((r) => r.status === 'draft')}
           lock={lock} setLock={setLock} lastSite={lastSite} records={records} goOutbox={() => setScreen('outbox')}
           fleetAlerts={units.length ? alerts : null} goFleet={() => setScreen('fleet')} goImport={() => setScreen('import')}
+          jobs={<Jobs open={open} sentJobs={jobs} onContinue={continueJob} onFinish={finishJob} onRetry={retryJob} online={online} />}
         />
       )}
       {screen === 'form' && draft && (
@@ -329,6 +389,7 @@ export function App() {
           signInNeeded={signInNeeded} uploading={uploading} note={uploadNote} upload={uploadAll} signIn={signIn}
           signOut={auth.signOut} retry={retry} remove={remove} view={openPdf} newRecord={() => setScreen('home')}
           fleetWaiting={fleetWaiting}
+          jobs={<Jobs open={open} sentJobs={jobs} onFinish={finishJob} onRetry={retryJob} online={online} />}
         />
       )}
       {screen === 'dashboard' && canDash && (

@@ -44,6 +44,8 @@ export function recordFields(record, certificateUrl) {
     Technician: txt(record.tech),
     ServiceCharge: parseNum(record.fee) ?? undefined,
     Facility: txt(v.facility),
+    BillTo: txt(v.billTo),
+    PONumber: txt(v.po),
     Supervisor: txt(v.supervisor),
     Address: txt(v.address),
     City: txt(v.city),

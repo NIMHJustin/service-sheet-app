@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { usDate } from '../lib/calc.js';
 
 const STATUS = {
@@ -7,7 +8,8 @@ const STATUS = {
   error: ['Needs attention', 'error'],
 };
 
-export function Outbox({ records, online, account, authReady, signInNeeded, uploading, note, upload, signIn, signOut, retry, remove, view, newRecord, fleetWaiting = 0, jobs }) {
+export function Outbox({ records, online, account, authReady, signInNeeded, uploading, note, upload, signIn, signOut, retry, remove, view, edit, newRecord, fleetWaiting = 0, jobs }) {
+  const [editing, setEditing] = useState(null);
   const sorted = records.slice().sort((a, b) => (b.submittedAt || '').localeCompare(a.submittedAt || ''));
   const waiting = records.filter((r) => r.status === 'pending' || r.status === 'uploading').length + fleetWaiting;
   let msg;
@@ -58,7 +60,20 @@ export function Outbox({ records, online, account, authReady, signInNeeded, uplo
             {r.progress?.pdf?.webUrl && r.status === 'uploaded' && (
               <a class="btn small" href={r.progress.pdf.webUrl} target="_blank" rel="noopener">Open in SharePoint</a>
             )}
+            {edit && !r.imported && r.status !== 'uploading' && (
+              <button type="button" class="btn small" onClick={() => (r.status === 'uploaded' ? setEditing(editing === r.id ? null : r.id) : edit(r))}>Edit</button>
+            )}
             <button type="button" class="btn link" onClick={() => remove(r)}>{r.status === 'uploaded' ? 'Remove' : 'Delete'}</button>
+            {editing === r.id && (
+              <div class="banner warn" style="width:100%;border-radius:10px">
+                <div style="flex:1">This record is already in SharePoint. After you fix it and tap <b>Submit record</b>, the next upload replaces its certificate, record and parts there (same tracking number).
+                {r.billing?.jobId ? ' If its billing email already went out and the change affects billing, billing gets a short "Corrected billing" email.' : ''}</div>
+                <div class="row" style="justify-content:flex-end;gap:8px">
+                  <button type="button" class="btn small" onClick={() => setEditing(null)}>Cancel</button>
+                  <button type="button" class="btn small primary" onClick={() => { setEditing(null); edit(r); }}>Edit record</button>
+                </div>
+              </div>
+            )}
             {r.status === 'error' && r.error && <div class="err">{r.error}</div>}
             {r.status === 'uploaded' && r.notes?.length > 0 && <div class="muted" style="width:100%;font-size:14px">Uploaded with notes: {r.notes.join('; ')}</div>}
           </div>

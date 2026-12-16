@@ -78,6 +78,14 @@ async function findRecordItem(graph, listId, tn, vapSnName = 'VapSN') {
   return res.value?.[0] || null;
 }
 
+async function partIds(graph, listId, tn) {
+  const res = await graph.get(
+    site() + '/lists/' + listId + "/items?$select=id&$filter=fields/Title eq '" + tn.replace(/'/g, "''") + "'&$top=500",
+    { headers: { Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' } },
+  );
+  return (res.value || []).map((x) => x.id);
+}
+
 async function countParts(graph, listId, tn) {
   try {
     const res = await graph.get(
@@ -180,7 +188,13 @@ export async function uploadRecord(input, deps) {
       await step('Uploading certificate');
       const blob = await deps.makePdf(rec);
       const item = await uploadBlob(deps.graph, t.driveId, folder + '/' + certificateFileName(rec), blob);
+      const old = rec.progress.oldPdf;
       rec.progress.pdf = { id: item.id, webUrl: item.webUrl };
+      if (old?.id && old.id !== item.id) {
+        // An edit moved the certificate (new facility or date): remove the out-of-date copy.
+        try { await deps.graph.del('/drives/' + t.driveId + '/items/' + old.id); } catch (e) { if (!(e instanceof GraphError && e.status === 404)) throw e; }
+      }
+      delete rec.progress.oldPdf;
       await step('Certificate uploaded');
     }
     if (!rec.progress.pdfFields) {
@@ -219,7 +233,24 @@ export async function uploadRecord(input, deps) {
       await step('Record saved');
     }
 
-    // 4. Parts Used rows
+    if (rec.progress.recordId && rec.progress.updateRecord) {
+      await step('Saving the corrected record');
+      await deps.graph.patch(site() + '/lists/' + t.recordsListId + '/items/' + rec.progress.recordId + '/fields', map(recordFields(rec, rec.progress.pdf.webUrl), cols.records));
+      delete rec.progress.updateRecord;
+      await step('Record saved');
+    }
+
+    // 4. Parts Used rows (an edit first clears the rows it uploaded before)
+    if (rec.progress.clearParts) {
+      await step('Saving the corrected parts');
+      for (const id of await partIds(deps.graph, t.partsListId, rec.tn)) {
+        try { await deps.graph.del(site() + '/lists/' + t.partsListId + '/items/' + id); } catch (e) { if (!(e instanceof GraphError && e.status === 404)) throw e; }
+      }
+      delete rec.progress.clearParts;
+      rec.progress.partsDone = 0;
+      rec.progress.partsStarted = false;
+      await step('Old parts cleared');
+    }
     const parts = rec.parts || [];
     if ((rec.progress.partsDone || 0) < parts.length) {
       if (rec.progress.partsStarted) {
@@ -281,7 +312,7 @@ export async function uploadRecord(input, deps) {
 // Billing email for a finished job, once all its records have uploaded.
 // Returns the job with status 'sent', or 'failed' and a message. Offline and sign-in errors are thrown.
 export async function sendBillingJob(job, recs, deps) {
-  const { billingEmail } = await import('./billing.js');
+  const { billingEmail, correctionEmail } = await import('./billing.js');
   const links = [];
   try {
     const t = await resolveTargets(deps.graph, deps.cache);
@@ -293,14 +324,50 @@ export async function sendBillingJob(job, recs, deps) {
   } catch (e) {
     if (e?.name === 'SignInNeeded' || e?.name === 'Offline') throw e;
   }
-  if (!links.length) {
+  if (!links.length || job.kind === 'correction') {
+    links.length = 0;
     for (const r of recs) if (r.progress?.pdf?.webUrl) links.push({ label: r.tn, url: r.progress.pdf.webUrl });
   }
   try {
-    await (deps.mailGraph || deps.graph).post('/me/sendMail', { message: billingEmail(job, recs, links), saveToSentItems: true });
+    const message = job.kind === 'correction' ? correctionEmail(job, recs[0], links) : billingEmail(job, recs, links);
+    await (deps.mailGraph || deps.graph).post('/me/sendMail', { message, saveToSentItems: true });
     return { ...job, status: 'sent', sentAt: new Date().toISOString(), error: null };
   } catch (e) {
     if (e?.name === 'Offline') throw e;
     return { ...job, status: 'failed', error: explainMail(e) };
   }
+}
+
+// Reopen a submitted record for editing. Its tracking number stays; whatever already reached
+// SharePoint is replaced on the next upload (certificate, record row, parts rows).
+export function reopenForEdit(rec) {
+  const r = structuredClone(rec);
+  const original = structuredClone(rec);
+  const p = r.progress || {};
+  const wasUploaded = !!(p.pdf || p.recordId);
+  r.edit = {
+    at: new Date().toISOString(),
+    wasUploaded,
+    original,
+    before: { mode: r.mode, serviceType: r.serviceType, fee: r.fee, parts: r.parts || [], billTo: r.values?.billTo || '', po: r.values?.po || '', values: { vSn: r.values?.vSn, facility: r.values?.facility } },
+  };
+  if (p.pdf) { p.oldPdf = p.pdf; delete p.pdf; }
+  delete p.pdfFields;
+  if (p.recordId) p.updateRecord = true;
+  if (p.partsStarted || p.partsDone) p.clearParts = true;
+  if (p.email === 'failed') delete p.email;
+  r.progress = p;
+  r.status = 'draft';
+  delete r.error;
+  r.notes = [];
+  return r;
+}
+
+// What billing would see differently after an edit, or null when nothing billable changed.
+export function billingChanged(rec) {
+  const b = rec.edit?.before;
+  if (!b) return null;
+  const key = (x) => JSON.stringify([x.mode, x.serviceType, String(x.fee ?? ''), (x.parts || []).map((p) => [p.no, p.desc, p.qty, p.price]), (x.billTo || '').trim(), (x.po || '').trim()]);
+  const now = { mode: rec.mode, serviceType: rec.serviceType, fee: rec.fee, parts: rec.parts || [], billTo: rec.values?.billTo, po: rec.values?.po };
+  return key(b) === key(now) ? null : { before: b, now };
 }

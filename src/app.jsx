@@ -5,7 +5,7 @@ import { DEFAULT_FEES, DASHBOARD_USERS } from './config.js';
 import * as store from './lib/store.js';
 import * as auth from './lib/auth.js';
 import { makeGraph } from './lib/graph.js';
-import { uploadRecord, sendBillingJob } from './lib/upload.js';
+import { uploadRecord, sendBillingJob, reopenForEdit, billingChanged } from './lib/upload.js';
 import { openJobs, facilityKey } from './lib/billing.js';
 import { Jobs } from './screens/Jobs.jsx';
 import { certificateBlob } from './lib/pdf.js';
@@ -165,7 +165,23 @@ export function App() {
 
   const resume = (rec) => { setDraft(rec); setScreen('form'); };
 
+  // Reopen a submitted record. Uploaded ones are corrected in SharePoint on the next upload.
+  const editRecord = async (rec) => {
+    const r = reopenForEdit(rec);
+    await store.saveRecord(r);
+    await refresh();
+    resume(r);
+  };
+
   const discard = async (rec) => {
+    // Discarding an edit puts the record back exactly as it was submitted.
+    if (rec.edit?.original) {
+      if (!confirm('Cancel this edit? The record goes back to how it was submitted.')) return;
+      await store.saveRecord(rec.edit.original);
+      if (draft?.id === rec.id) setDraft(null);
+      refresh();
+      return;
+    }
     if (!confirm('Discard this draft? It cannot be recovered.')) return;
     await store.deleteRecord(rec.id);
     if (draft?.id === rec.id) setDraft(null);
@@ -177,7 +193,8 @@ export function App() {
     const all = await store.allRecords();
     const used = all.map((r) => r.tn).filter(Boolean);
     const rec = { ...draft, tech: draft.tech || tech, status: 'pending', submittedAt: new Date().toISOString() };
-    rec.tn = nextTrackingNumber(rec.tech, rec.date, used);
+    // An edited record keeps its tracking number, so SharePoint's copy is corrected in place.
+    if (!(rec.edit && rec.tn)) rec.tn = nextTrackingNumber(rec.tech, rec.date, used);
     delete rec.sec;
     await store.saveRecord(rec);
     const site = {};
@@ -286,13 +303,26 @@ export function App() {
       const pending = (await store.allRecords()).filter((r) => r.status === 'pending' || r.status === 'uploading')
         .sort((a, b) => (a.submittedAt || '').localeCompare(b.submittedAt || ''));
       for (const r of pending) {
-        await uploadRecord({ ...r, status: 'uploading' }, {
+        const out = await uploadRecord({ ...r, status: 'uploading' }, {
           graph, cache, mailGraph: makeGraph(auth.mailToken),
           getFile: store.getFile,
           save: store.saveRecord,
           makePdf: makePdfBlob,
           onStep: (rec, text) => { setUploadNote(rec.tn + ': ' + text); refresh(); },
         });
+        // A correction after billing went out: tell billing what changed.
+        if (out?.status === 'uploaded' && out.edit) {
+          const change = billingChanged(out);
+          const jl = await store.getJobs();
+          const job = jl.find((j) => j.id === out.billing?.jobId);
+          if (change && job?.status === 'sent') {
+            await saveJobs([...jl, {
+              id: store.newId(), key: job.key, facility: job.facility, tech: out.tech, recordIds: [out.id], kind: 'correction',
+              before: change.before, finishedAt: new Date().toISOString(), status: 'queued',
+            }]);
+          }
+          await store.saveRecord({ ...out, edit: null });
+        }
       }
       // Billing emails for finished jobs whose records have all uploaded.
       let list = await store.getJobs();
@@ -409,7 +439,7 @@ export function App() {
         <Outbox
           records={records.filter((r) => r.status !== 'draft')} online={online} account={account} authReady={authReady}
           signInNeeded={signInNeeded} uploading={uploading} note={uploadNote} upload={uploadAll} signIn={signIn}
-          signOut={auth.signOut} retry={retry} remove={remove} view={openPdf} newRecord={() => setScreen('home')}
+          signOut={auth.signOut} retry={retry} remove={remove} view={openPdf} edit={editRecord} newRecord={() => setScreen('home')}
           fleetWaiting={fleetWaiting}
           jobs={<Jobs open={open} sentJobs={jobs} onFinish={finishJob} onRetry={retryJob} online={online} mailBlocked={mailBlocked} turnOnEmail={turnOnEmail} />}
         />

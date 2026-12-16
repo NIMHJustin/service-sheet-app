@@ -57,7 +57,7 @@ export function Home({ start, resume, discard, drafts, lock, setLock, lastSite, 
                 <span class="muted"> · {d.mode === 'full' ? 'Machine + vaporizer' : 'Vaporizer only'} · started {when(d.createdAt)}</span>
               </div>
               <button type="button" class="btn small" onClick={() => resume(d)}>Continue</button>
-              <button type="button" class="btn link" onClick={() => discard(d)}>Discard</button>
+              <button type="button" class="btn link" onClick={() => discard(d)}>{d.edit?.original ? 'Cancel edit' : 'Discard'}</button>
             </div>
           ))}
         </section>

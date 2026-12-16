@@ -120,6 +120,12 @@ function fakeSharePoint({ failRecordOnce = false, duplicate = false, recordCols 
       state.mail.push(JSON.parse(opts.body).message); return new Response(null, { status: 202 });
     }
     if (opts.method === 'PATCH' && u.includes('/listItem/fields')) { state.patched++; return json(200, {}); }
+    if (opts.method === 'PATCH' && /\/lists\/L1\/items\/R\d+\/fields/.test(u)) {
+      const i = Number(u.match(/items\/R(\d+)/)[1]) - 1; Object.assign(state.records[i], JSON.parse(opts.body)); state.recordPatches = (state.recordPatches || 0) + 1; return json(200, {});
+    }
+    if (opts.method === 'DELETE' && /\/lists\/L2\/items\/P\d+/.test(u)) {
+      const id = u.match(/items\/(P\d+)/)[1]; state.parts = state.parts.filter((x) => x._id !== id); return new Response(null, { status: 204 });
+    }
     if (opts.method === 'POST' && u.includes('/lists/L1/items')) {
       if (failRecordOnce && !state.failed) { state.failed = true; return json(500, { error: { code: 'generalException', message: 'boom' } }); }
       const body = JSON.parse(opts.body);
@@ -128,8 +134,8 @@ function fakeSharePoint({ failRecordOnce = false, duplicate = false, recordCols 
       return json(201, { id: 'R' + state.records.length });
     }
     if (opts.method === 'GET' && u.includes('/lists/L1/items')) return json(200, { value: state.records.map((f, i) => ({ id: 'R' + (i + 1), fields: f })) });
-    if (opts.method === 'POST' && u.includes('/lists/L2/items')) { state.parts.push(JSON.parse(opts.body).fields); return json(201, { id: 'P' + state.parts.length }); }
-    if (opts.method === 'GET' && u.includes('/lists/L2/items')) return json(200, { value: state.parts.map((_, i) => ({ id: 'P' + i })) });
+    if (opts.method === 'POST' && u.includes('/lists/L2/items')) { state.partSeq = (state.partSeq || 0) + 1; const id = 'P' + state.partSeq; state.parts.push({ ...JSON.parse(opts.body).fields, _id: id }); return json(201, { id }); }
+    if (opts.method === 'GET' && u.includes('/lists/L2/items')) return json(200, { value: state.parts.map((x) => ({ id: x._id })) });
     return json(404, { error: { code: 'notFound', message: 'no route ' + u } });
   };
   return { state, graph: makeGraph(async () => 'tok', fetchImpl) };
@@ -323,4 +329,46 @@ test('no ready-to-ship email for a shop vaporizer that failed a reading or a che
     assert.equal(out.status, 'uploaded', out.error);
   }
   assert.equal(sp.state.mail.length, 0);
+});
+
+test('editing an uploaded record corrects it in SharePoint in place: same row, same certificate, parts replaced', async () => {
+  const { reopenForEdit, billingChanged } = await import('../src/lib/upload.js');
+  const sp = fakeSharePoint();
+  const { d } = deps(sp.graph);
+  const vap = Object.values(samples).find((x) => x.mode === 'vap');
+  const first = await uploadRecord({ ...structuredClone(vap), id: 'e1', status: 'pending', parts: [{ no: '180104', desc: 'Seal', qty: 1, price: 5 }, { no: '180105', desc: 'Washer', qty: 2, price: 1 }] }, d);
+  assert.equal(first.status, 'uploaded', first.error);
+  assert.equal(sp.state.records.length, 1);
+  assert.equal(sp.state.parts.length, 2);
+  const files = Object.keys(sp.state.files).length;
+
+  const ed = reopenForEdit(first);
+  assert.equal(ed.status, 'draft');
+  assert.equal(ed.edit.original.status, 'uploaded');
+  ed.comments = 'Corrected reading';
+  ed.parts = [{ no: '180104', desc: 'Seal', qty: 1, price: 5 }];
+  assert.equal(billingChanged(ed) !== null, true);
+  const second = await uploadRecord({ ...ed, status: 'pending' }, d);
+  assert.equal(second.status, 'uploaded', second.error);
+  assert.equal(second.tn, first.tn);
+  assert.equal(sp.state.records.length, 1, 'no second row');
+  assert.equal(sp.state.recordPatches, 1);
+  assert.equal(sp.state.records[0].Comments, 'Corrected reading');
+  assert.equal(sp.state.parts.length, 1, 'old parts replaced');
+  assert.equal(Object.keys(sp.state.files).length, files, 'certificate replaced at the same path');
+
+  const onlyReading = reopenForEdit(second);
+  onlyReading.comments = 'x';
+  assert.equal(billingChanged(onlyReading), null);
+});
+
+test('corrected billing email shows what was billed and what it should be', async () => {
+  const { correctionEmail } = await import('../src/lib/billing.js');
+  const rec = { tn: 'MH261216A', tech: 'Mike Hernandez', mode: 'vap', fee: '100.00', values: { facility: 'AccuLabs', vSn: 'VE1' }, parts: [] };
+  const m = correctionEmail({ facility: 'AccuLabs', tech: 'Mike Hernandez', before: { mode: 'vap', fee: '100.00', parts: [{ no: '180104', desc: 'Seal', qty: 1, price: 5 }] } }, rec);
+  assert.equal(m.subject, 'Corrected billing: AccuLabs - SN VE1 - Mike Hernandez');
+  assert.ok(m.body.content.includes('Was billed'));
+  assert.ok(m.body.content.includes('$105.00'));
+  assert.ok(m.body.content.includes('Should be'));
+  assert.ok(m.body.content.includes('$100.00'));
 });

@@ -41,7 +41,7 @@ export function Jobs({ open, sentJobs = [], onContinue, onFinish, onRetry, onlin
       {waitingJobs.map((j) => (
         <div key={j.id} class="row job">
           <div class="grow">
-            <b>{j.additional ? 'Additional billing: ' : 'Billing: '}{j.facility}</b>
+            <b>{j.kind === 'correction' ? 'Corrected billing: ' : j.additional ? 'Additional billing: ' : 'Billing: '}{j.facility}</b>
             <span class="muted"> · {plural(j.recordIds.length, 'unit')} · finished {shortDate(j.finishedAt)}</span>
             <div class={j.status === 'failed' ? 'bad' : 'muted'} style="font-size:14px">
               {j.status === 'failed' ? 'Email not sent: ' + j.error : 'Email to ' + BILLING_EMAIL.to.join(', ') + ' sends after the records upload.'}
@@ -53,7 +53,7 @@ export function Jobs({ open, sentJobs = [], onContinue, onFinish, onRetry, onlin
       {recentSent.map((j) => (
         <div key={j.id} class="row job">
           <div class="grow muted">
-            <b style="color:var(--ink)">{j.additional ? 'Additional billing: ' : 'Billing: '}{j.facility}</b> · {plural(j.recordIds.length, 'unit')} · emailed {shortDate(j.sentAt)}
+            <b style="color:var(--ink)">{j.kind === 'correction' ? 'Corrected billing: ' : j.additional ? 'Additional billing: ' : 'Billing: '}{j.facility}</b> · {plural(j.recordIds.length, 'unit')} · emailed {shortDate(j.sentAt)}
           </div>
         </div>
       ))}

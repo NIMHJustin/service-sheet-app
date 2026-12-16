@@ -35,7 +35,7 @@ export function Form({ rec, change, lock, setLock, records, close, submit, previ
   const cur = secs[idx];
   const go = (i) => change((r) => ({ ...r, sec: i }));
   const used = records.map((r) => r.tn).filter(Boolean);
-  const tnPreview = nextTrackingNumber(rec.tech, rec.date, used);
+  const tnPreview = rec.edit && rec.tn ? rec.tn : nextTrackingNumber(rec.tech, rec.date, used);
 
   return (
     <div class="form">
@@ -43,7 +43,7 @@ export function Form({ rec, change, lock, setLock, records, close, submit, previ
         <div class="rail-head">
           <span class="muted">{rec.mode === 'full' ? 'Machine + vaporizer' : 'Vaporizer only'}</span>
           <b>{tnPreview}</b>
-          <span class="muted" style="font-size:13px">Draft saved on this tablet</span>
+          <span class="muted" style="font-size:13px">{rec.edit ? 'Editing a submitted record' : 'Draft saved on this tablet'}</span>
         </div>
         {secs.map((s, i) => (
           <button type="button" key={s.key} aria-current={i === idx ? 'step' : undefined} onClick={() => go(i)}>
@@ -62,6 +62,11 @@ export function Form({ rec, change, lock, setLock, records, close, submit, previ
           {cur.kind === 'notes' && <Notes rec={rec} change={change} />}
           {cur.kind === 'review' && <Review rec={rec} change={change} tn={tnPreview} preview={() => preview(tnPreview)} />}
         </div>
+        {rec.edit && (
+          <div class="banner warn edit-banner">
+            <span>Editing {rec.tn}{rec.edit.wasUploaded ? ', which is already in SharePoint' : ''}. Tap <b>Submit record</b> when done{rec.edit.wasUploaded ? '; the next upload corrects it in SharePoint (certificate, record and parts)' : ''}. To undo, close it and tap <b>Cancel edit</b> on the home screen.</span>
+          </div>
+        )}
         <footer class="pane-foot">
           <button type="button" class="btn big" onClick={() => (idx === 0 ? close() : go(idx - 1))}>{idx === 0 ? 'Close draft' : 'Back'}</button>
           <div class="grow" />

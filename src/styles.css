@@ -195,3 +195,5 @@ table.bill td { padding: 4px 12px 4px 0; vertical-align: top; }
 table.bill td.num { text-align: right; white-space: nowrap; padding-right: 0; }
 table.bill td:first-child, table.bill td:nth-child(3) { white-space: nowrap; }
 table.bill tr.tot td { border-top: 1px solid var(--soft); font-weight: 600; }
+
+.edit-banner { border-radius: 0; margin: 0; }

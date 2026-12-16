@@ -178,3 +178,30 @@ export function knownPayers(records, facility) {
   }
   return [...seen.values()];
 }
+
+// After billing went out, a technician corrected a record in a way billing sees: say what it
+// was and what it is now, for that one unit.
+export function correctionEmail(job, rec, links = []) {
+  const before = { ...rec, mode: job.before.mode, serviceType: job.before.serviceType, fee: job.before.fee, parts: job.before.parts,
+    values: { ...rec.values, billTo: job.before.billTo, po: job.before.po } };
+  const sn = rec.values?.vSn || rec.values?.mSn || rec.tn;
+  const first = String(job.tech || rec.tech || 'The technician').split(' ')[0];
+  const part = (title, r) => {
+    const g = billSummary([r]).groups[0];
+    const who = (r.values?.billTo || r.values?.po) ? ' (' + groupTitle(g) + ')' : '';
+    return '<p style="margin:12px 0 4px"><b>' + esc(title) + '</b>' + esc(who) + '</p><table style="border-collapse:collapse;font-size:14px">'
+      + g.lines.map((l) => { const t = lineText(l); return '<tr><td style="padding:3px 10px 3px 0"><b>' + esc(t.qty) + '</b></td><td style="padding:3px 10px 3px 0">' + esc(t.what) + '</td><td style="padding:3px 10px 3px 0;color:#555">' + esc(t.each) + '</td><td style="padding:3px 0;text-align:right">' + esc(t.amount) + '</td></tr>'; }).join('')
+      + '<tr><td></td><td style="padding:3px 10px 3px 0;border-top:1px solid #ccc"><b>Total</b></td><td style="border-top:1px solid #ccc"></td><td style="padding:3px 0;border-top:1px solid #ccc;text-align:right"><b>' + money(g.total) + '</b></td></tr></table>';
+  };
+  const body = '<p>Hi ' + esc(BILLING_EMAIL.greeting) + ',</p>'
+    + '<p>' + esc(first) + ' corrected the record for <b>' + esc(job.facility) + '</b>, vaporizer SN ' + esc(sn) + ' (' + esc(rec.tn) + '), after its billing was sent. Please update the bill for this unit.'
+    + (links.length ? ' Report: ' + links.map((l) => '<a href="' + esc(l.url) + '">' + esc(l.label) + '</a>').join(', ') + '.' : '') + '</p>'
+    + part('Was billed', before) + part('Should be', rec)
+    + '<p style="color:#777;font-size:12px">Sent from the Service Sheet app. Only this unit changed; the rest of that billing stands.</p>';
+  return {
+    subject: 'Corrected billing: ' + job.facility + ' - SN ' + sn + ' - ' + (job.tech || ''),
+    body: { contentType: 'HTML', content: body },
+    toRecipients: BILLING_EMAIL.to.map((a) => ({ emailAddress: { address: a } })),
+    ccRecipients: BILLING_EMAIL.cc.map((a) => ({ emailAddress: { address: a } })),
+  };
+}

@@ -58,6 +58,7 @@ export function makeGraph(getToken, fetchImpl = (...a) => fetch(...a)) {
     post: (p, body, o = {}) => call('POST', p, { ...o, body }),
     patch: (p, body, o = {}) => call('PATCH', p, { ...o, body }),
     put: (p, body, o = {}) => call('PUT', p, { ...o, body }),
+    del: (p, o = {}) => call('DELETE', p, o),
     call,
   };
 }

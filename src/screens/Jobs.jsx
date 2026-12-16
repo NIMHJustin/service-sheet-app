@@ -8,14 +8,21 @@ const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { 
 
 // Open jobs (one per facility, not billed yet) with Continue and Finish, and finished jobs whose
 // billing email is waiting, sent or failed.
-export function Jobs({ open, sentJobs = [], onContinue, onFinish, onRetry, online }) {
+export function Jobs({ open, sentJobs = [], onContinue, onFinish, onRetry, online, mailBlocked, turnOnEmail }) {
   const [confirming, setConfirming] = useState(null);
-  if (!open.length && !sentJobs.length) return null;
+  if (!open.length && !sentJobs.length && !mailBlocked) return null;
   const waitingJobs = sentJobs.filter((j) => j.status !== 'sent');
   const recentSent = sentJobs.filter((j) => j.status === 'sent' && Date.now() - Date.parse(j.sentAt) < 7 * 864e5);
   return (
     <section class="card">
       <h2>Open jobs</h2>
+      {mailBlocked && turnOnEmail && (
+        <div class="banner warn" style="border-radius:10px">
+          Emails to {BILLING_EMAIL.greeting} could not be sent: Microsoft has not yet let the app send email for you.
+          {' '}<button type="button" class="btn small" disabled={!online} onClick={turnOnEmail}>Turn on email</button>
+          <div style="font-size:14px;margin-top:4px">You sign in once more and tap Accept. Then the emails that failed go out on their own.</div>
+        </div>
+      )}
       {open.length > 0 && <p class="muted" style="margin:0">Tap <b>Finish</b> when you are completely done at a facility, even if the work took several days. {BILLING_EMAIL.greeting} gets one billing email for it once the records upload.</p>}
       {open.map((j) => (
         <div key={j.key} class="job">

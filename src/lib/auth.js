@@ -99,6 +99,13 @@ export async function mailToken() {
   }
 }
 
+// Sign in once more asking for Mail.Send too, so Microsoft can show its consent screen
+// (or pick up consent an admin has since granted).
+export async function allowMail() {
+  await init();
+  await pca.acquireTokenRedirect({ scopes: [...AUTH.scopes, ...AUTH.mailScopes], account: account() || undefined });
+}
+
 export async function renewSignIn() {
   await init();
   await pca.acquireTokenRedirect({ scopes: AUTH.scopes, account: account() || undefined });

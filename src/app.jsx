@@ -89,6 +89,21 @@ export function App() {
         for (const r of all) if (r.status !== 'draft' && !r.billing) { r.billing = { legacy: true }; await store.saveRecord(r); }
         store.setSetting('billingStart', new Date().toISOString());
       }
+      // Back from "Turn on email": send what failed for lack of permission.
+      if (store.setting('mailRetry', false)) {
+        store.setSetting('mailRetry', false);
+        const jl = await store.getJobs();
+        await store.setJobs(jl.map((j) => (j.status === 'failed' ? { ...j, status: 'queued', error: null } : j)));
+        for (const r of all) {
+          if (r.progress?.email === 'failed') {
+            const { email, ...progress } = r.progress;
+            r.progress = progress;
+            r.notes = (r.notes || []).filter((n) => !n.includes('ready to ship'));
+            r.status = 'pending';
+            await store.saveRecord(r);
+          }
+        }
+      }
       const jobList = await store.getJobs();
       setJobsState(jobList);
       // Tidy up: uploaded records are kept on the tablet for 30 days, then removed,
@@ -172,6 +187,13 @@ export function App() {
     setDraft(null);
     await refresh();
     setScreen('outbox');
+  };
+
+  const mailBlocked = jobs.some((j) => j.status === 'failed' && /allowed to send email|Mail\.Send/.test(j.error || ''))
+    || records.some((r) => r.progress?.email === 'failed');
+  const turnOnEmail = async () => {
+    store.setSetting('mailRetry', true);
+    try { await auth.allowMail(); } catch (e) { store.setSetting('mailRetry', false); setUploadNote(e?.message || String(e)); }
   };
 
   // ----- billing -----
@@ -373,7 +395,7 @@ export function App() {
           start={start} resume={resume} discard={discard} drafts={records.filter((r) => r.status === 'draft')}
           lock={lock} setLock={setLock} lastSite={lastSite} records={records} goOutbox={() => setScreen('outbox')}
           fleetAlerts={units.length ? alerts : null} goFleet={() => setScreen('fleet')} goImport={() => setScreen('import')}
-          jobs={<Jobs open={open} sentJobs={jobs} onContinue={continueJob} onFinish={finishJob} onRetry={retryJob} online={online} />}
+          jobs={<Jobs open={open} sentJobs={jobs} onContinue={continueJob} onFinish={finishJob} onRetry={retryJob} online={online} mailBlocked={mailBlocked} turnOnEmail={turnOnEmail} />}
         />
       )}
       {screen === 'form' && draft && (
@@ -389,7 +411,7 @@ export function App() {
           signInNeeded={signInNeeded} uploading={uploading} note={uploadNote} upload={uploadAll} signIn={signIn}
           signOut={auth.signOut} retry={retry} remove={remove} view={openPdf} newRecord={() => setScreen('home')}
           fleetWaiting={fleetWaiting}
-          jobs={<Jobs open={open} sentJobs={jobs} onFinish={finishJob} onRetry={retryJob} online={online} />}
+          jobs={<Jobs open={open} sentJobs={jobs} onFinish={finishJob} onRetry={retryJob} online={online} mailBlocked={mailBlocked} turnOnEmail={turnOnEmail} />}
         />
       )}
       {screen === 'dashboard' && canDash && (

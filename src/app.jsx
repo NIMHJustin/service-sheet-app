@@ -130,7 +130,17 @@ export function App() {
       }
     })();
     import('virtual:pwa-register').then(({ registerSW }) => {
-      const updateSW = registerSW({ onNeedRefresh: () => setUpdate(() => () => updateSW(true)) });
+      const updateSW = registerSW({
+        onNeedRefresh: () => setUpdate(() => () => updateSW(true)),
+        // The app often stays open on the tablet for days, so look for a new version
+        // every 30 minutes and whenever it comes back to the screen.
+        onRegisteredSW: (_url, reg) => {
+          if (!reg) return;
+          const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+          setInterval(check, 30 * 60 * 1000);
+          document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+        },
+      });
     }).catch(() => {});
   }, []);
 

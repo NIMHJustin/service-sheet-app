@@ -107,3 +107,23 @@ export async function getFleetQueue() {
 export async function setFleetQueue(q) {
   await set('queue', q, fleetKv);
 }
+
+// ----- RAS-4 inventory: last copy of the parts list, and changes waiting to upload -----
+
+const invKv = createStore('service-sheet-inventory', 'kv');
+
+export async function getInv() {
+  return (await get('inv', invKv)) || { parts: [], history: [], syncedAt: null };
+}
+
+export async function setInv(data) {
+  await set('inv', data, invKv);
+}
+
+export async function getInvQueue() {
+  return (await get('queue', invKv)) || [];
+}
+
+export async function setInvQueue(q) {
+  await set('queue', q, invKv);
+}

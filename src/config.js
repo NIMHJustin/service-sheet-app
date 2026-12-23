@@ -17,6 +17,19 @@ export const SHAREPOINT = {
   certificatesLibrary: 'Service Certificates',
   fleetList: 'Fleet Vaporizers',
   movesList: 'Fleet Movements',
+  invPartsList: 'RAS4 Parts',
+  invTxnList: 'RAS4 Transactions',
+};
+
+// RAS-4 parts inventory (Justin only for now).
+export const INVENTORY = {
+  goal: 30,                 // complete units to keep in stock
+  growth: 0.05,             // added to the packing-slip trend: Revvity's 2026 outlook was about +5% organic growth
+  reviewDays: 30,           // an order covers this much demand beyond its lead time
+  defaultLeadDays: 28,
+  reorderTo: ['marie@vetequip.com'],
+  reorderCc: ['bob@vetequip.com'],
+  users: ['justin@vetequip.com'],
 };
 
 // Who is emailed when a vaporizer-only shop service uploads: the unit is ready to ship back.

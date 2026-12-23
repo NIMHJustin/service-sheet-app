@@ -197,3 +197,11 @@ table.bill td:first-child, table.bill td:nth-child(3) { white-space: nowrap; }
 table.bill tr.tot td { border-top: 1px solid var(--soft); font-weight: 600; }
 
 .edit-banner { border-radius: 0; margin: 0; }
+
+/* RAS-4 inventory */
+table.inv td, table.inv th { vertical-align: top; }
+table.inv .num, table.imp .num { text-align: right; white-space: nowrap; }
+table.inv tr.open td { background: #F5F8FB; }
+.grid2 label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.mail-preview { margin-top: 10px; padding: 14px; border: 1px solid var(--soft); border-radius: 10px; background: #fff; font-size: 14px; overflow-x: auto; }
+.btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }

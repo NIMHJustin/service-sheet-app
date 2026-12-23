@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'preact/hooks';
 import { TECHNICIANS } from './data/lists.js';
 import { SITE_FIELDS } from './data/forms.js';
-import { DEFAULT_FEES, DASHBOARD_USERS } from './config.js';
+import { DEFAULT_FEES, DASHBOARD_USERS, INVENTORY } from './config.js';
 import * as store from './lib/store.js';
 import * as auth from './lib/auth.js';
 import { makeGraph } from './lib/graph.js';
@@ -19,6 +19,7 @@ import { lazy, Suspense } from 'preact/compat';
 import { existingTrackingNumbers } from './lib/upload.js';
 
 const Dashboard = lazy(() => import('./screens/Dashboard.jsx').then((m) => ({ default: m.Dashboard })));
+const Inventory = lazy(() => import('./screens/Inventory.jsx').then((m) => ({ default: m.Inventory })));
 const Import = lazy(() => import('./screens/Import.jsx').then((m) => ({ default: m.Import })));
 import { currentUnits, resolveFleet, uploadAction, fetchUnits, fleetAlerts } from './lib/fleet.js';
 
@@ -370,6 +371,7 @@ export function App() {
   }, [online, account, signInNeeded, uploadAll]);
 
   const canDash = !!account && DASHBOARD_USERS.includes(String(account.username || '').toLowerCase());
+  const canInv = !!account && INVENTORY.users.includes(String(account.username || '').toLowerCase());
   const units = currentUnits(fleet.units, fleetQueue);
   const alerts = fleetAlerts(units);
   const facilities = [...new Set(records.map((r) => r.values?.facility).filter(Boolean))].sort();
@@ -411,6 +413,7 @@ export function App() {
         </div>
         <span class={'chip ' + (online ? 'on' : 'off')}>{online ? 'Online' : 'Offline'}</span>
         {canDash && <button type="button" class="btn" onClick={() => setScreen('dashboard')}>Dashboard</button>}
+        {canInv && <button type="button" class="btn" onClick={() => setScreen('inventory')}>Inventory</button>}
         <button type="button" class="btn" onClick={() => setScreen('fleet')}>Fleet{alerts.overdueLoans.length + alerts.testsDue.length ? ' · ' + (alerts.overdueLoans.length + alerts.testsDue.length) + ' due' : ''}</button>
         <button type="button" class="btn" onClick={() => setScreen('outbox')}>Outbox · {pendingCount + fleetWaiting} waiting</button>
       </header>
@@ -449,6 +452,14 @@ export function App() {
           <Dashboard
             units={units} online={online} goFleet={() => setScreen('fleet')} signIn={signIn} onSignInNeeded={() => setSignInNeeded(true)}
             load={async () => (await import('./lib/dashboard.js')).loadDashboardData(makeGraph(auth.token), { get: () => store.setting('targets', null), set: (v) => store.setSetting('targets', v) })}
+          />
+        </Suspense>
+      )}
+      {screen === 'inventory' && canInv && (
+        <Suspense fallback={<main class="page"><p class="muted">Loading...</p></main>}>
+          <Inventory
+            graph={makeGraph(auth.token)} mailGraph={makeGraph(auth.mailToken)} online={online} account={account}
+            signIn={signIn} onSignInNeeded={() => setSignInNeeded(true)}
           />
         </Suspense>
       )}

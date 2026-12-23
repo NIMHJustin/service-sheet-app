@@ -1,0 +1,367 @@
+// RAS-4 parts inventory: counts, builds, forecast and reorder plan.
+//
+// The parts live in a SharePoint list (one row per part, with its count on hand and on order);
+// every change is also written to a transactions list, so a count can always be explained.
+// Changes made in the app are queued as actions, shown at once, and uploaded in order.
+
+import { SHAREPOINT, INVENTORY } from '../config.js';
+import { loadColumns, mapFields } from './columns.js';
+import { money } from './calc.js';
+
+const site = () => '/sites/' + SHAREPOINT.siteId;
+const num = (v, d = 0) => {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[$,\s]/g, ''));
+  return Number.isFinite(n) ? n : d;
+};
+export const keyOf = (no) => String(no || '').trim().toUpperCase();
+const DAYS_PER_MONTH = 30.44;
+
+// ----- what can be built -----
+
+export const kitParts = (parts) => parts.filter((p) => p.inKit && num(p.perUnit) > 0);
+
+export function buildable(parts) {
+  const kit = kitParts(parts);
+  if (!kit.length) return { units: 0, limiting: [] };
+  const per = kit.map((p) => ({ p, n: Math.floor(Math.max(0, num(p.onHand)) / num(p.perUnit)) }));
+  const units = Math.min(...per.map((x) => x.n));
+  return { units, limiting: per.filter((x) => x.n === units).map((x) => x.p) };
+}
+
+// ----- demand forecast from packing slips -----
+
+// months: { 'YYYY-MM': units }. Average of the last `window` full months before `today`,
+// times (1 + growth). Also the largest month and the busiest quarter, for context.
+export function forecast(months, { growth = INVENTORY.growth, window = 24, today = new Date() } = {}) {
+  const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+  const keys = [];
+  for (let i = window; i >= 1; i--) {
+    const d = new Date(end);
+    d.setUTCMonth(d.getUTCMonth() - i);
+    keys.push(d.toISOString().slice(0, 7));
+  }
+  // The current month counts too if it already has shipments (it is never smaller than reality).
+  const cur = end.toISOString().slice(0, 7);
+  const vals = keys.map((k) => num(months[k]));
+  const total = vals.reduce((a, b) => a + b, 0) + num(months[cur]);
+  const span = window + (months[cur] ? 1 : 0);
+  const base = total / span;
+  const byYear = {};
+  for (const [k, v] of Object.entries(months)) byYear[k.slice(0, 4)] = (byYear[k.slice(0, 4)] || 0) + num(v);
+  return {
+    base: round1(base),
+    monthly: round1(base * (1 + growth)),
+    growth,
+    window: span,
+    largestMonth: Math.max(0, ...Object.values(months).map(num)),
+    byYear,
+  };
+}
+const round1 = (x) => Math.round(x * 10) / 10;
+
+// ----- reorder plan -----
+
+// For each kit part: what 30 units need, whether to order now, and how much.
+// Reorder when (on hand + on order) would not leave 30 complete units once an order placed today
+// arrives; order enough for 30 units plus demand over the lead time and one review period,
+// rounded up to whole packages.
+export function plan(parts, fc, { goal = INVENTORY.goal, reviewDays = INVENTORY.reviewDays } = {}) {
+  const monthly = num(fc?.monthly);
+  return parts.map((p) => {
+    const per = num(p.perUnit);
+    const onHand = num(p.onHand);
+    const onOrder = num(p.onOrder);
+    const lead = num(p.leadDays, INVENTORY.defaultLeadDays) || INVENTORY.defaultLeadDays;
+    const pack = Math.max(1, num(p.packSize, 1) || 1);
+    if (!p.inKit || per <= 0) return { ...p, kit: false, status: 'not in kit' };
+    const builds = Math.floor(Math.max(0, onHand) / per);
+    const need = per * goal;
+    const position = onHand + onOrder;
+    const leadUnits = (monthly * lead) / DAYS_PER_MONTH;
+    const reviewUnits = (monthly * reviewDays) / DAYS_PER_MONTH;
+    const reorderAt = Math.ceil(per * (goal + leadUnits));
+    const target = Math.ceil(per * (goal + leadUnits + reviewUnits));
+    const order = position < reorderAt ? Math.ceil((target - position) / pack) * pack : 0;
+    const cost = p.unitCost == null || p.unitCost === '' ? null : num(p.unitCost) * order;
+    const usePerMonth = per * monthly;
+    return {
+      ...p, kit: true, builds, need, short: Math.max(0, need - onHand), position, reorderAt, target,
+      order, packs: order / pack, pack, cost,
+      coversMonths: usePerMonth > 0 ? round1((position + order) / usePerMonth) : null,
+      status: order > 0 ? 'order' : onHand < need ? 'low' : 'ok',
+    };
+  });
+}
+
+export function summary(parts, fc) {
+  const rows = plan(parts, fc);
+  const kit = rows.filter((r) => r.kit);
+  const b = buildable(parts);
+  return {
+    rows,
+    buildable: b.units,
+    limiting: b.limiting,
+    shortFor30: kit.filter((r) => r.short > 0).length,
+    toOrder: kit.filter((r) => r.order > 0),
+    kitCount: kit.length,
+  };
+}
+
+// ----- actions (queued changes) -----
+// kinds: adjust {no, change, reason} · count {no, value, reason} · receive {lines:[{no, qty}], ref}
+//        build {units, ref} · ordered {lines:[{no, qty}], ref} · edit {no, fields} · add {part}
+
+export const ADJUST_REASONS = ['Failed part', 'Found extra', 'Recount correction', 'Used for repair or spare', 'Other'];
+
+export function applyInv(parts, a) {
+  const list = parts.map((p) => ({ ...p }));
+  const find = (no) => list.find((p) => keyOf(p.no) === keyOf(no));
+  const txns = [];
+  const change = (p, delta, extra) => {
+    p.onHand = num(p.onHand) + delta;
+    txns.push({ no: p.no, kind: a.kind, change: delta, after: p.onHand, by: a.by, at: a.at, ...extra });
+  };
+  switch (a.kind) {
+    case 'adjust': {
+      const p = find(a.no);
+      if (p && num(a.change)) change(p, num(a.change), { reason: a.reason || '' });
+      break;
+    }
+    case 'count': {
+      const p = find(a.no);
+      if (p) {
+        const d = num(a.value) - num(p.onHand);
+        change(p, d, { reason: 'Counted ' + num(a.value) + (a.reason ? ': ' + a.reason : '') });
+      }
+      break;
+    }
+    case 'receive':
+      for (const l of a.lines || []) {
+        const p = find(l.no);
+        if (!p || !num(l.qty)) continue;
+        p.onOrder = Math.max(0, num(p.onOrder) - num(l.qty));
+        change(p, num(l.qty), { reason: 'Received', ref: a.ref || '' });
+      }
+      break;
+    case 'build':
+      for (const p of kitParts(list)) change(p, -num(p.perUnit) * num(a.units), { reason: 'Built ' + num(a.units) + ' RAS-4', units: num(a.units), ref: a.ref || '' });
+      break;
+    case 'ordered':
+      for (const l of a.lines || []) {
+        const p = find(l.no);
+        if (!p || !num(l.qty)) continue;
+        p.onOrder = num(p.onOrder) + num(l.qty);
+        txns.push({ no: p.no, kind: 'ordered', change: 0, after: p.onHand, onOrder: p.onOrder, reason: 'Ordered ' + num(l.qty), ref: a.ref || '', by: a.by, at: a.at });
+      }
+      break;
+    case 'edit': {
+      const p = find(a.no);
+      if (p) Object.assign(p, a.fields || {});
+      break;
+    }
+    case 'add':
+      if (a.part && !find(a.part.no)) list.push({ onHand: 0, onOrder: 0, packSize: 1, inKit: true, ...a.part });
+      break;
+    default:
+  }
+  return { parts: list, txns };
+}
+
+export function currentParts(parts, queue) {
+  let p = parts;
+  for (const a of queue) p = applyInv(p, a).parts;
+  return p;
+}
+
+// ----- reorder email -----
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const qtyText = (r) => (r.pack > 1 ? r.packs + ' pack' + (r.packs === 1 ? '' : 's') + ' of ' + r.pack + ' (' + r.order + ')' : String(r.order));
+
+export function reorderEmail(lines, fc, { by = '', goal = INVENTORY.goal } = {}) {
+  const bySupplier = new Map();
+  for (const r of lines) {
+    const s = r.supplier || 'Supplier not set';
+    if (!bySupplier.has(s)) bySupplier.set(s, []);
+    bySupplier.get(s).push(r);
+  }
+  const th = 'text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid #ccc;font-size:12px;color:#555';
+  const td = 'padding:4px 10px 4px 0;vertical-align:top;font-size:13px';
+  let total = 0;
+  let priced = true;
+  const sections = [...bySupplier.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([s, rs]) => {
+    const rowsHtml = rs.map((r) => {
+      if (r.cost == null) priced = false; else total += r.cost;
+      return '<tr><td style="' + td + '"><b>' + esc(r.no) + '</b></td><td style="' + td + '">' + esc(r.desc) + '</td><td style="' + td + '">' + esc(r.supplierNo || '') + '</td>'
+        + '<td style="' + td + ';white-space:nowrap"><b>' + esc(qtyText(r)) + '</b></td>'
+        + '<td style="' + td + ';text-align:right">' + (r.cost == null ? '' : money(r.cost)) + '</td>'
+        + '<td style="' + td + ';color:#555">' + r.onHand + ' on hand' + (r.onOrder ? ', ' + r.onOrder + ' on order' : '') + '; ' + r.perUnit + ' per unit; ' + r.leadDays + '-day lead</td></tr>';
+    }).join('');
+    return '<p style="margin:16px 0 4px"><b>' + esc(s) + '</b></p><table style="border-collapse:collapse"><tr><th style="' + th + '">Part</th><th style="' + th + '">Description</th><th style="' + th + '">Supplier no.</th><th style="' + th + '">Order</th><th style="' + th + '">Est. cost</th><th style="' + th + '">Why</th></tr>' + rowsHtml + '</table>';
+  }).join('');
+  const body = '<p>Hi Marie,</p>'
+    + '<p>Please order the RAS-4 parts below. Quantities keep ' + goal + ' complete units in stock, plus the expected demand while each order is on its way'
+    + (fc ? ' (forecast about ' + fc.monthly + ' RAS-4 a month, from ' + fc.window + ' months of packing slips' + (fc.growth ? ' plus ' + Math.round(fc.growth * 100) + '% for Revvity\'s outlook' : '') + ')' : '') + '.</p>'
+    + sections
+    + (total > 0 ? '<p style="margin-top:14px"><b>Estimated total: ' + money(total) + '</b>' + (priced ? '' : ' (some parts have no unit cost yet)') + '</p>' : '')
+    + '<p style="color:#777;font-size:12px">Sent from the Service Sheet app' + (by ? ' by ' + esc(by) : '') + '. When the parts arrive, enter them under Received so the counts stay right.</p>';
+  return {
+    subject: 'RAS-4 parts reorder: ' + lines.length + ' part' + (lines.length === 1 ? '' : 's') + ' from ' + bySupplier.size + ' supplier' + (bySupplier.size === 1 ? '' : 's'),
+    body: { contentType: 'HTML', content: body },
+    toRecipients: INVENTORY.reorderTo.map((x) => ({ emailAddress: { address: x } })),
+    ccRecipients: INVENTORY.reorderCc.map((x) => ({ emailAddress: { address: x } })),
+  };
+}
+
+// ----- SharePoint -----
+
+const PART_COLUMNS = [
+  ['Description', 'text'], ['Supplier', 'text'], ['SupplierPartNo', 'text'], ['OnHand', 'number'], ['OnOrder', 'number'],
+  ['PerUnit', 'number'], ['PackSize', 'number'], ['LeadDays', 'number'], ['UnitCost', 'currency'], ['InKit', 'boolean'],
+];
+const TXN_COLUMNS = [
+  ['Kind', 'text'], ['Change', 'number'], ['OnHandAfter', 'number'], ['Units', 'number'], ['Reason', 'text'], ['Reference', 'text'], ['ChangedBy', 'text'],
+];
+const colDef = ([name, type]) => ({ name, [type]: type === 'currency' ? { locale: 'en-us' } : {} });
+
+export async function resolveInventory(graph) {
+  const lists = await graph.get(site() + '/lists?$select=id,displayName&$top=200');
+  const byName = (n) => lists.value.find((l) => l.displayName.toLowerCase() === n.toLowerCase())?.id;
+  const partsListId = byName(SHAREPOINT.invPartsList);
+  const txnsListId = byName(SHAREPOINT.invTxnList);
+  if (!partsListId || !txnsListId) return { missing: true, partsListId, txnsListId };
+  return {
+    partsListId, txnsListId,
+    partCols: await loadColumns(graph, site() + '/lists/' + partsListId),
+    txnCols: await loadColumns(graph, site() + '/lists/' + txnsListId),
+  };
+}
+
+// Creates whichever of the two lists is missing. Needs write access to the site.
+export async function createInventoryLists(graph) {
+  const existing = await resolveInventory(graph);
+  if (!existing.partsListId) {
+    await graph.post(site() + '/lists', { displayName: SHAREPOINT.invPartsList, columns: PART_COLUMNS.map(colDef), list: { template: 'genericList' } });
+  }
+  if (!existing.txnsListId) {
+    await graph.post(site() + '/lists', { displayName: SHAREPOINT.invTxnList, columns: TXN_COLUMNS.map(colDef), list: { template: 'genericList' } });
+  }
+  return resolveInventory(graph);
+}
+
+const read = (f, cols, name) => {
+  if (f[name] !== undefined) return f[name];
+  const k = Object.keys(mapFields({ [name]: 'x' }, cols).fields)[0];
+  return k ? f[k] : undefined;
+};
+
+export function partFromItem(item, cols = []) {
+  const f = item.fields || {};
+  const r = (n) => read(f, cols, n);
+  const cost = r('UnitCost');
+  return {
+    id: item.id,
+    no: String(f.Title || '').trim(),
+    desc: r('Description') || '',
+    supplier: r('Supplier') || '',
+    supplierNo: r('SupplierPartNo') || '',
+    onHand: num(r('OnHand')),
+    onOrder: num(r('OnOrder')),
+    perUnit: num(r('PerUnit')),
+    packSize: num(r('PackSize'), 1) || 1,
+    leadDays: num(r('LeadDays'), INVENTORY.defaultLeadDays),
+    unitCost: cost === undefined || cost === null || cost === '' ? null : num(cost),
+    inKit: r('InKit') === true || r('InKit') === 'true' || r('InKit') === 'Yes',
+  };
+}
+
+const partFields = (p) => ({
+  Title: p.no, Description: p.desc, Supplier: p.supplier || '', SupplierPartNo: p.supplierNo || '',
+  OnHand: num(p.onHand), OnOrder: num(p.onOrder), PerUnit: num(p.perUnit), PackSize: num(p.packSize, 1) || 1,
+  LeadDays: num(p.leadDays, INVENTORY.defaultLeadDays), UnitCost: p.unitCost == null ? undefined : num(p.unitCost), InKit: !!p.inKit,
+});
+
+export async function fetchParts(graph, inv) {
+  const out = [];
+  let next = site() + '/lists/' + inv.partsListId + '/items?$expand=fields&$top=500';
+  while (next) {
+    const res = await graph.get(next.replace(/^https:\/\/graph\.microsoft\.com\/v1\.0/, ''));
+    for (const it of res.value || []) out.push(partFromItem(it, inv.partCols));
+    next = res['@odata.nextLink'] || null;
+  }
+  return out.filter((p) => p.no).sort((a, b) => a.no.localeCompare(b.no, undefined, { numeric: true }));
+}
+
+export async function fetchHistory(graph, inv, top = 60) {
+  const items = [];
+  let next = site() + '/lists/' + inv.txnsListId + '/items?$expand=fields&$top=500';
+  while (next) {
+    const res = await graph.get(next.replace(/^https:\/\/graph\.microsoft\.com\/v1\.0/, ''));
+    items.push(...(res.value || []));
+    next = res['@odata.nextLink'] || null;
+  }
+  items.sort((a, b) => String(b.createdDateTime).localeCompare(String(a.createdDateTime)) || Number(b.id) - Number(a.id));
+  return items.slice(0, top).map((it) => {
+    const f = it.fields || {};
+    const r = (n) => read(f, inv.txnCols, n);
+    return { at: it.createdDateTime, no: f.Title, kind: r('Kind'), change: num(r('Change')), after: num(r('OnHandAfter')), reason: r('Reason') || '', ref: r('Reference') || '', by: r('ChangedBy') || '' };
+  });
+}
+
+async function savePart(graph, inv, p) {
+  const fields = mapFields(partFields(p), inv.partCols).fields;
+  for (const [k, v] of Object.entries(fields)) if (v === undefined) delete fields[k];
+  if (p.id) {
+    delete fields.Title;
+    await graph.patch(site() + '/lists/' + inv.partsListId + '/items/' + p.id + '/fields', fields);
+    return p.id;
+  }
+  const item = await graph.post(site() + '/lists/' + inv.partsListId + '/items', { fields });
+  return item.id;
+}
+
+async function saveTxn(graph, inv, t) {
+  const fields = mapFields({
+    Title: t.no, Kind: t.kind, Change: t.change, OnHandAfter: t.after, Units: t.units || undefined,
+    Reason: t.reason || undefined, Reference: t.ref || undefined, ChangedBy: t.by || undefined,
+  }, inv.txnCols).fields;
+  for (const [k, v] of Object.entries(fields)) if (v === undefined) delete fields[k];
+  await graph.post(site() + '/lists/' + inv.txnsListId + '/items', { fields });
+}
+
+// Uploads one queued action against fresh SharePoint counts (so two devices never overwrite each
+// other's changes). Progress is kept on the action, so a retry never writes twice.
+export async function uploadInvAction(graph, inv, action, save) {
+  const a = structuredClone(action);
+  a.progress = a.progress || {};
+  const fresh = await fetchParts(graph, inv);
+  const { parts: after, txns } = applyInv(fresh, a);
+  if (!a.progress.parts) {
+    for (const p of after) {
+      const before = fresh.find((x) => keyOf(x.no) === keyOf(p.no));
+      if (!before || JSON.stringify(before) !== JSON.stringify(p)) await savePart(graph, inv, p);
+    }
+    a.progress.parts = true;
+    await save(a);
+  }
+  a.progress.txns = a.progress.txns || 0;
+  for (let i = a.progress.txns; i < txns.length; i++) {
+    await saveTxn(graph, inv, txns[i]);
+    a.progress.txns = i + 1;
+    await save(a);
+  }
+  return a;
+}
+
+// First run: load the starting counts from the spreadsheet into the empty parts list.
+export async function seedParts(graph, inv, seed, onRow) {
+  const have = new Set((await fetchParts(graph, inv)).map((p) => keyOf(p.no)));
+  let n = 0;
+  for (const p of seed) {
+    if (have.has(keyOf(p.no))) continue;
+    await savePart(graph, inv, { ...p, id: undefined });
+    n++;
+    onRow?.(n);
+  }
+  return n;
+}

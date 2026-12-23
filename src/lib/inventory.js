@@ -365,3 +365,37 @@ export async function seedParts(graph, inv, seed, onRow) {
   }
   return n;
 }
+
+// Corrections to the starting parts list, confirmed from supplier packing slips (Dec 2026).
+// Applied once to parts already in SharePoint, and only where a field still holds its old value,
+// so anything changed by hand in the app is left alone.
+export const CATALOG_VERSION = 1;
+export const CATALOG_FIXES = [
+  { no: '150090', from: { supplierNo: 'X44-404' }, to: { supplierNo: 'SPO-4004' } },
+  { no: 'CROSS-HB', from: { supplier: 'Clippard', supplierNo: '' }, to: { supplier: 'Keystone Components', supplierNo: 'X44-404' } },
+  { no: 'CINCH-NUT', from: { supplierNo: '', packSize: 1 }, to: { supplierNo: '96278A007', packSize: 100 } },
+  { no: '942105', from: { supplierNo: '' }, to: { supplierNo: '805019' } },
+  { no: '590172', from: { supplier: '', supplierNo: '' }, to: { supplier: 'SASH Foam Works', supplierNo: '590170' } },
+  { no: '590174', from: { supplier: '', supplierNo: '' }, to: { supplier: 'SASH Foam Works', supplierNo: '590171' } },
+  { no: '172105', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '172106', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '91771A192', from: { packSize: 1 }, to: { packSize: 100 } },
+  { no: '94639A567', from: { packSize: 1 }, to: { packSize: 100 } },
+  { no: '98019A355', from: { supplierNo: '98019a355', packSize: 1 }, to: { supplierNo: '98019A355', packSize: 50 } },
+  { no: '91292A816', from: { packSize: 1 }, to: { packSize: 10 } },
+];
+
+const same = (a, b) => (typeof b === 'number' ? num(a, 1) === b : String(a ?? '').trim() === String(b ?? ''));
+
+// Edit actions for the fixes that still apply to these parts.
+export function catalogFixActions(parts, fixes = CATALOG_FIXES) {
+  const out = [];
+  for (const f of fixes) {
+    const p = parts.find((x) => keyOf(x.no) === keyOf(f.no));
+    if (!p) continue;
+    const fields = {};
+    for (const [k, v] of Object.entries(f.to)) if (same(p[k], f.from[k]) && !same(p[k], v)) fields[k] = v;
+    if (Object.keys(fields).length) out.push({ kind: 'edit', no: p.no, fields, reason: 'Supplier details from packing slips' });
+  }
+  return out;
+}

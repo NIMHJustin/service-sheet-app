@@ -6,6 +6,7 @@ import { money } from '../lib/calc.js';
 import {
   forecast, summary, applyInv, currentParts, reorderEmail, keyOf, ADJUST_REASONS,
   resolveInventory, createInventoryLists, fetchParts, fetchHistory, uploadInvAction, seedParts,
+  CATALOG_VERSION, catalogFixActions,
 } from '../lib/inventory.js';
 import * as store from '../lib/store.js';
 import { ColumnChart, Tile } from './Charts.jsx';
@@ -67,6 +68,19 @@ export function Inventory({ graph, mailGraph, online, account, signIn, onSignInN
       await store.setInv(fresh);
       setInv(fresh);
       setState(fresh.parts.length ? 'ready' : 'missing');
+      // One-time supplier-number and pack-size corrections for parts loaded before they were fixed.
+      if (fresh.parts.length && store.setting('invCatalog', 0) < CATALOG_VERSION) {
+        const fixes = catalogFixActions(fresh.parts);
+        store.setSetting('invCatalog', CATALOG_VERSION);
+        if (fixes.length) {
+          const now = new Date().toISOString();
+          const add = fixes.map((a) => ({ id: store.newId(), at: now, by, ...a }));
+          const q2 = [...(await store.getInvQueue()), ...add];
+          await store.setInvQueue(q2);
+          setQueue(q2);
+          setTimeout(sync, 0);
+        }
+      }
     } catch (e) {
       fail(e);
     } finally {

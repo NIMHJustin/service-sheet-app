@@ -17,7 +17,7 @@ test('seed reflects Justin\'s corrections', () => {
   const by = (n) => seed.find((p) => p.no === n);
   assert.equal(by('701208'), undefined, 'chassis is its five frame parts');
   for (const n of ['FRONT-PANEL', 'BACK-PANEL', 'L-BRACKET', 'HALF-MOON', 'HANDLE', '801215']) assert.ok(by(n)?.inKit, n);
-  assert.deepEqual([by('CROSS-HB').perUnit, by('CROSS-HB').supplier], [1, 'Clippard']);
+  assert.deepEqual([by('CROSS-HB').perUnit, by('CROSS-HB').supplier], [1, 'Keystone Components']);
   assert.equal(by('150340').inKit, false);
   assert.equal(by('150040').supplier, 'Keystone Components');
   for (const n of ['172120', '172121', '172122', '172123', '172124', '172125', '172126']) assert.equal(by(n).perUnit, 6);
@@ -142,4 +142,19 @@ test('SharePoint: create lists, load starting counts, upload a build once', asyn
   // A retry of a finished action writes nothing more.
   await uploadInvAction(g, inv, { ...saved }, async () => {});
   assert.equal((await fetchHistory(g, inv)).length, 5);
+});
+
+test('catalog fixes only touch fields still at their old values', async () => {
+  const { catalogFixActions } = await import('../src/lib/inventory.js');
+  const parts = [
+    { no: '150090', supplierNo: 'X44-404' },
+    { no: 'CINCH-NUT', supplierNo: 'MY-OWN', packSize: 1 },
+    { no: '172106', packSize: 250 },
+    { no: '91292A816', packSize: 10 },
+  ];
+  const a = catalogFixActions(parts);
+  assert.deepEqual(a.map((x) => [x.no, x.fields]), [
+    ['150090', { supplierNo: 'SPO-4004' }],
+    ['CINCH-NUT', { packSize: 100 }],
+  ]);
 });

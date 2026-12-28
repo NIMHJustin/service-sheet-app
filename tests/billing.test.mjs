@@ -130,3 +130,9 @@ test('sending a finished job links the facility folder and marks it sent; a mail
   assert.equal(bad.status, 'failed');
   assert.ok(bad.error.includes('Access is denied'));
 });
+
+test('billing email copies Bob only for shop service', async () => {
+  const { billingCc } = await import('../src/lib/billing.js');
+  assert.deepEqual(billingCc([{ location: 'Field' }]), []);
+  assert.deepEqual(billingCc([{ location: 'Field' }, { location: 'Shop' }]), ['bob@vetequip.com']);
+});

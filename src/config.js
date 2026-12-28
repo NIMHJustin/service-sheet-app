@@ -35,7 +35,8 @@ export const INVENTORY = {
 // Who is emailed when a vaporizer-only shop service uploads: the unit is ready to ship back.
 // Sent from the technician's own mailbox (needs the Mail.Send permission on the app registration).
 // Who gets the billing email when a technician taps Finish on a job.
-export const BILLING_EMAIL = { to: ['marie@vetequip.com'], cc: [], greeting: 'Marie' };
+// Bob is copied on billing emails only when the job includes service done in the shop.
+export const BILLING_EMAIL = { to: ['marie@vetequip.com'], cc: [], shopCc: ['bob@vetequip.com'], greeting: 'Marie' };
 
 export const SHOP_READY_EMAIL = { to: ['marie@vetequip.com'], cc: ['bob@vetequip.com'] };
 

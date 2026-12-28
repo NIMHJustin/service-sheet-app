@@ -129,6 +129,12 @@ export function dateRange(first, last) {
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // links: [{ label, url }] to the report folders (or PDFs if the folder could not be found).
+// Billing CC: Bob only when any of these records was service done in the shop.
+export function billingCc(recs) {
+  const shop = recs.some((r) => r?.location === 'Shop');
+  return [...new Set([...BILLING_EMAIL.cc, ...(shop ? BILLING_EMAIL.shopCc || [] : [])])];
+}
+
 export function billingEmail(job, recs, links = []) {
   const sum = billSummary(recs);
   const dates = recs.map((r) => r.date).filter(Boolean).sort();
@@ -159,7 +165,7 @@ export function billingEmail(job, recs, links = []) {
     subject,
     body: { contentType: 'HTML', content: body },
     toRecipients: BILLING_EMAIL.to.map((a) => ({ emailAddress: { address: a } })),
-    ccRecipients: BILLING_EMAIL.cc.map((a) => ({ emailAddress: { address: a } })),
+    ccRecipients: billingCc(recs).map((a) => ({ emailAddress: { address: a } })),
   };
 }
 
@@ -202,6 +208,6 @@ export function correctionEmail(job, rec, links = []) {
     subject: 'Corrected billing: ' + job.facility + ' - SN ' + sn + ' - ' + (job.tech || ''),
     body: { contentType: 'HTML', content: body },
     toRecipients: BILLING_EMAIL.to.map((a) => ({ emailAddress: { address: a } })),
-    ccRecipients: BILLING_EMAIL.cc.map((a) => ({ emailAddress: { address: a } })),
+    ccRecipients: billingCc([rec]).map((a) => ({ emailAddress: { address: a } })),
   };
 }

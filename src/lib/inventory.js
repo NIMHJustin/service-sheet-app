@@ -315,7 +315,6 @@ async function savePart(graph, inv, p) {
   const fields = mapFields(partFields(p), inv.partCols).fields;
   for (const [k, v] of Object.entries(fields)) if (v === undefined) delete fields[k];
   if (p.id) {
-    delete fields.Title;
     await graph.patch(site() + '/lists/' + inv.partsListId + '/items/' + p.id + '/fields', fields);
     return p.id;
   }
@@ -372,7 +371,7 @@ export async function seedParts(graph, inv, seed, onRow) {
 // Corrections to the starting parts list, confirmed from supplier packing slips (Dec 2026).
 // Applied once to parts already in SharePoint, and only where a field still holds its old value,
 // so anything changed by hand in the app is left alone.
-export const CATALOG_VERSION = 4;
+export const CATALOG_VERSION = 5;
 export const CATALOG_FIXES = [
   { no: '150090', from: { supplierNo: 'X44-404' }, to: { supplierNo: 'SPO-4004' } },
   { no: 'CROSS-HB', from: { supplier: 'Clippard', supplierNo: '' }, to: { supplier: 'Keystone Components', supplierNo: 'X44-404' } },
@@ -413,6 +412,8 @@ export const CATALOG_FIXES = [
   { no: '172125', from: { packSize: 1 }, to: { packSize: 500 } },
   { no: '172126', from: { packSize: 1 }, to: { packSize: 500 } },
   { no: '931503', from: { packSize: 1 }, to: { packSize: 250 } },
+  // The cinching nut goes by its McMaster number, like the other McMaster parts. Count confirmed 300.
+  { no: 'CINCH-NUT', from: { desc: 'Cinching nut' }, to: { desc: '18-8 Stainless Steel Locknut with External Tooth Lock Washer, 6-32 Thread Size' }, count: { from: 200, to: 300 }, rename: '96278A007' },
 ];
 
 const FIELD_DEFAULT = { packSize: 1, moq: 0 };
@@ -426,6 +427,8 @@ export function catalogFixActions(parts, fixes = CATALOG_FIXES) {
     if (!p) continue;
     const fields = {};
     for (const [k, v] of Object.entries(f.to)) if (same(k, p[k], f.from[k]) && !same(k, p[k], v)) fields[k] = v;
+    if (f.count && num(p.onHand) === f.count.from) out.push({ kind: 'count', no: p.no, value: f.count.to, reason: 'Count confirmed by Justin' });
+    if (f.rename && !parts.some((x) => keyOf(x.no) === keyOf(f.rename))) fields.no = f.rename;
     if (Object.keys(fields).length) out.push({ kind: 'edit', no: p.no, fields, reason: 'Supplier details from packing slips' });
   }
   return out;

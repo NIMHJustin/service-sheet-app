@@ -156,6 +156,7 @@ test('catalog fixes only touch fields still at their old values', async () => {
   assert.deepEqual(a.map((x) => [x.no, x.fields]), [
     ['150090', { supplierNo: 'SPO-4004' }],
     ['CINCH-NUT', { packSize: 100 }],
+    ['CINCH-NUT', { no: '96278A007' }],
   ]);
 });
 
@@ -175,4 +176,13 @@ test('catalog fixes fill in MOQs that are not set yet', async () => {
   const { catalogFixActions } = await import('../src/lib/inventory.js');
   const a = catalogFixActions([{ no: '150080' }, { no: '150110', moq: 250 }]);
   assert.deepEqual(a.map((x) => [x.no, x.fields]), [['150080', { moq: 1000 }]]);
+});
+
+test('cinch nut is renamed to its McMaster number and recounted', async () => {
+  const { catalogFixActions, applyInv } = await import('../src/lib/inventory.js');
+  let parts = [{ no: 'CINCH-NUT', desc: 'Cinching nut', supplierNo: '96278A007', packSize: 100, onHand: 200, perUnit: 7, inKit: true }];
+  for (const a of catalogFixActions(parts)) parts = applyInv(parts, a).parts;
+  assert.equal(parts[0].no, '96278A007');
+  assert.equal(parts[0].onHand, 300);
+  assert.match(parts[0].desc, /Locknut with External Tooth/);
 });

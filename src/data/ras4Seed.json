@@ -11,7 +11,10 @@
 "leadDays": 7,
 "unitCost": null,
 "inKit": true,
-"moq": 1000
+"moq": 1000,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "130100",
@@ -24,7 +27,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "130200",
@@ -38,7 +44,10 @@
 "leadDays": 7,
 "unitCost": null,
 "inKit": true,
-"moq": 600
+"moq": 600,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "130300",
@@ -51,7 +60,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "130400",
@@ -64,7 +76,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "150040",
@@ -77,7 +92,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "150080",
@@ -91,7 +109,10 @@
 "leadDays": 7,
 "unitCost": null,
 "inKit": true,
-"moq": 1000
+"moq": 1000,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "150090",
@@ -104,7 +125,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "150110",
@@ -118,7 +142,10 @@
 "leadDays": 7,
 "unitCost": null,
 "inKit": true,
-"moq": 1000
+"moq": 1000,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "150120",
@@ -131,7 +158,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "150160",
@@ -145,7 +175,10 @@
 "leadDays": 7,
 "unitCost": null,
 "inKit": true,
-"moq": 500
+"moq": 500,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "150170",
@@ -159,7 +192,10 @@
 "leadDays": 7,
 "unitCost": null,
 "inKit": true,
-"moq": 1000
+"moq": 1000,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "150180",
@@ -172,7 +208,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "150340",
@@ -185,7 +224,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": false
+"inKit": false,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "160120",
@@ -198,7 +240,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "160130",
@@ -211,7 +256,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172102",
@@ -224,7 +272,10 @@
 "packSize": 500,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172105",
@@ -237,7 +288,10 @@
 "packSize": 500,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172106",
@@ -250,7 +304,10 @@
 "packSize": 500,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172114",
@@ -263,7 +320,10 @@
 "packSize": 500,
 "leadDays": 2,
 "unitCost": null,
-"inKit": true
+"inKit": false,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172120",
@@ -276,7 +336,10 @@
 "packSize": 500,
 "leadDays": 28,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172121",
@@ -289,7 +352,10 @@
 "packSize": 500,
 "leadDays": 28,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172122",
@@ -302,7 +368,10 @@
 "packSize": 500,
 "leadDays": 28,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172123",
@@ -315,7 +384,10 @@
 "packSize": 500,
 "leadDays": 28,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172124",
@@ -328,7 +400,10 @@
 "packSize": 500,
 "leadDays": 28,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172125",
@@ -341,7 +416,10 @@
 "packSize": 500,
 "leadDays": 28,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "172126",
@@ -354,7 +432,10 @@
 "packSize": 500,
 "leadDays": 28,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "314525",
@@ -367,7 +448,10 @@
 "packSize": 1,
 "leadDays": 28,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "324549",
@@ -380,7 +464,10 @@
 "packSize": 1,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "334531",
@@ -393,7 +480,10 @@
 "packSize": 1,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "334639",
@@ -406,7 +496,10 @@
 "packSize": 1,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "334708",
@@ -419,7 +512,10 @@
 "packSize": 1,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "401013",
@@ -433,7 +529,10 @@
 "leadDays": 14,
 "unitCost": null,
 "inKit": true,
-"moq": 100
+"moq": 100,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "401033",
@@ -446,7 +545,10 @@
 "packSize": 1,
 "leadDays": 30,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "401040",
@@ -460,7 +562,10 @@
 "leadDays": 14,
 "unitCost": null,
 "inKit": true,
-"moq": 500
+"moq": 500,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "401801",
@@ -473,7 +578,10 @@
 "packSize": 1,
 "leadDays": 30,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "411080",
@@ -487,7 +595,10 @@
 "leadDays": 180,
 "unitCost": null,
 "inKit": true,
-"moq": 300
+"moq": 300,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "411089",
@@ -500,7 +611,10 @@
 "packSize": 1,
 "leadDays": 180,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "421103",
@@ -513,7 +627,10 @@
 "packSize": 1,
 "leadDays": 180,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "590172",
@@ -526,7 +643,10 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "590174",
@@ -539,7 +659,10 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "701126",
@@ -552,7 +675,10 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "701127",
@@ -565,7 +691,10 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "701462",
@@ -578,7 +707,10 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "701735",
@@ -592,7 +724,10 @@
 "leadDays": 21,
 "unitCost": null,
 "inKit": true,
-"moq": 200
+"moq": 200,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "701736",
@@ -605,7 +740,10 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "712104",
@@ -618,7 +756,10 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "732016",
@@ -632,7 +773,10 @@
 "leadDays": 7,
 "unitCost": null,
 "inKit": true,
-"moq": 100
+"moq": 100,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "732018",
@@ -646,7 +790,10 @@
 "leadDays": 7,
 "unitCost": null,
 "inKit": true,
-"moq": 100
+"moq": 100,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "911109",
@@ -659,7 +806,10 @@
 "packSize": 1,
 "leadDays": 56,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "911117",
@@ -672,7 +822,10 @@
 "packSize": 1,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "931402",
@@ -685,7 +838,10 @@
 "packSize": 40,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "40 a month from Lorren",
+"orderNote": ""
 },
 {
 "no": "931437",
@@ -698,7 +854,10 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "931503",
@@ -711,7 +870,10 @@
 "packSize": 250,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "942105",
@@ -724,7 +886,10 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "942620",
@@ -737,7 +902,10 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "971002",
@@ -751,7 +919,10 @@
 "leadDays": 14,
 "unitCost": null,
 "inKit": true,
-"moq": 100
+"moq": 100,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "801215",
@@ -765,7 +936,10 @@
 "leadDays": 21,
 "unitCost": null,
 "inKit": true,
-"moq": 40
+"moq": 40,
+"openPo": "",
+"autoShip": "",
+"orderNote": "Ship to Acrylic Art for drilling"
 },
 {
 "no": "FRONT-PANEL",
@@ -778,7 +952,10 @@
 "packSize": 1,
 "leadDays": 112,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "BACK-PANEL",
@@ -791,7 +968,10 @@
 "packSize": 1,
 "leadDays": 112,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "L-BRACKET",
@@ -804,7 +984,10 @@
 "packSize": 1,
 "leadDays": 112,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "HALF-MOON",
@@ -817,7 +1000,10 @@
 "packSize": 1,
 "leadDays": 112,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "HANDLE",
@@ -830,7 +1016,10 @@
 "packSize": 1,
 "leadDays": 112,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "91771A192",
@@ -843,7 +1032,10 @@
 "packSize": 100,
 "leadDays": 3,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "96278A007",
@@ -856,7 +1048,10 @@
 "packSize": 100,
 "leadDays": 3,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "91292A816",
@@ -869,7 +1064,10 @@
 "packSize": 10,
 "leadDays": 3,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "94639A567",
@@ -882,7 +1080,10 @@
 "packSize": 100,
 "leadDays": 3,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "98019A355",
@@ -895,7 +1096,10 @@
 "packSize": 50,
 "leadDays": 3,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 },
 {
 "no": "CROSS-HB",
@@ -908,6 +1112,9 @@
 "packSize": 1,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"openPo": "",
+"autoShip": "",
+"orderNote": ""
 }
 ]

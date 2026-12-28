@@ -186,3 +186,32 @@ test('cinch nut is renamed to its McMaster number and recounted', async () => {
   assert.equal(parts[0].onHand, 300);
   assert.match(parts[0].desc, /Locknut with External Tooth/);
 });
+
+test('on order can be set with a PO, and receiving clears the PO when done', () => {
+  let parts = [{ no: '911109', inKit: true, perUnit: 1, onHand: 11, onOrder: 41, packSize: 1, leadDays: 56 }];
+  let r = applyInv(parts, { kind: 'onorder', no: '911109', value: 30, po: '18827' });
+  assert.equal(r.parts[0].onOrder, 30);
+  assert.equal(r.parts[0].openPo, '18827');
+  assert.equal(r.txns[0].ref, '18827');
+  r = applyInv(r.parts, { kind: 'receive', lines: [{ no: '911109', qty: 30 }] });
+  assert.equal(r.parts[0].onOrder, 0);
+  assert.equal(r.parts[0].openPo, '');
+});
+
+test('parts that ship automatically are never put on a reorder request', () => {
+  const part = { no: '931402', inKit: true, perUnit: 2, onHand: 0, onOrder: 0, packSize: 40, leadDays: 7, autoShip: '40 a month' };
+  const [r] = plan([part], { monthly: 8 });
+  assert.equal(r.order, 0);
+  assert.equal(r.status, 'auto');
+  assert.equal(r.kit, true);
+});
+
+test('purchasing fixes from Dec 28 apply to loaded parts', async () => {
+  const { catalogFixActions } = await import('../src/lib/inventory.js');
+  const a = catalogFixActions([{ no: '801215', orderNote: '', moq: 40 }, { no: '931402', packSize: 40 }, { no: '172114', inKit: true, packSize: 500 }]);
+  assert.deepEqual(a.map((x) => [x.no, x.fields]), [
+    ['801215', { orderNote: 'Ship to Acrylic Art for drilling' }],
+    ['931402', { autoShip: '40 a month from Lorren' }],
+    ['172114', { inKit: false }],
+  ]);
+});

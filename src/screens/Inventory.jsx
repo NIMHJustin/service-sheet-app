@@ -12,7 +12,7 @@ import * as store from '../lib/store.js';
 import { ColumnChart, Tile } from './Charts.jsx';
 
 const FILTERS = [['attention', 'Needs attention'], ['order', 'Reorder now'], ['all', 'All parts']];
-const STATUS = { order: ['Reorder', 'bad'], low: ['Under 30', 'warn-text'], ok: ['OK', 'muted'], 'not in kit': ['Not in kit', 'muted'] };
+const STATUS = { order: ['Reorder', 'bad'], low: ['Under 30', 'warn-text'], ok: ['OK', 'muted'], 'not in kit': ['Not in kit', 'muted'], auto: ['Ships automatically', 'muted'] };
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
 // RAS-4 parts: counts, adjustments, builds, receipts and reorder requests.
@@ -267,13 +267,14 @@ function PartEditor({ part, onAct }) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState(ADJUST_REASONS[0]);
   const [note, setNote] = useState('');
-  const [f, setF] = useState({ perUnit: part.perUnit, packSize: part.packSize, moq: part.moq || '', leadDays: part.leadDays, unitCost: part.unitCost ?? '', supplier: part.supplier || '', supplierNo: part.supplierNo || '', desc: part.desc, inKit: !!part.inKit });
+  const [f, setF] = useState({ perUnit: part.perUnit, packSize: part.packSize, moq: part.moq || '', leadDays: part.leadDays, unitCost: part.unitCost ?? '', supplier: part.supplier || '', supplierNo: part.supplierNo || '', desc: part.desc, inKit: !!part.inKit, autoShip: part.autoShip || '', orderNote: part.orderNote || '' });
+  const [oo, setOo] = useState({ value: String(part.onOrder || 0), po: part.openPo || '' });
   const n = Number(amount);
   const set = (k) => (e) => setF({ ...f, [k]: e.currentTarget.type === 'checkbox' ? e.currentTarget.checked : e.currentTarget.value });
   return (
     <div class="finish" style="margin:0">
       <div class="seg">
-        {[['adjust', 'Add or remove'], ['count', 'Set the count'], ['edit', 'Part details']].map(([k, l]) => <button type="button" key={k} aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}
+        {[['adjust', 'Add or remove'], ['count', 'Set the count'], ['onorder', 'On order'], ['edit', 'Part details']].map(([k, l]) => <button type="button" key={k} aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}
       </div>
       {mode === 'adjust' && (
         <div class="row" style="gap:10px">
@@ -297,6 +298,17 @@ function PartEditor({ part, onAct }) {
           </button>
         </div>
       )}
+      {mode === 'onorder' && (
+        <div class="row" style="gap:10px">
+          <span>On order:</span>
+          <input class="input sm" style="width:110px" type="number" inputMode="numeric" aria-label="Quantity on order" value={oo.value} onInput={(e) => setOo({ ...oo, value: e.currentTarget.value })} />
+          <input class="input sm" style="width:160px" placeholder="PO # (optional)" aria-label="PO number" value={oo.po} onInput={(e) => setOo({ ...oo, po: e.currentTarget.value })} />
+          <input class="input sm grow" style="min-width:160px" placeholder="Note (optional)" value={note} onInput={(e) => setNote(e.currentTarget.value)} />
+          <button type="button" class="btn small primary" disabled={oo.value === '' || Number(oo.value) < 0} onClick={() => onAct({ kind: 'onorder', no: part.no, value: Number(oo.value), po: oo.po, reason: note })}>
+            Save ({part.onOrder || 0} → {Number(oo.value) || 0})
+          </button>
+        </div>
+      )}
       {mode === 'edit' && (
         <>
           <div class="grid2">
@@ -308,12 +320,15 @@ function PartEditor({ part, onAct }) {
             <label>Minimum order (MOQ)<input class="input sm" type="number" value={f.moq} onInput={set('moq')} /></label>
             <label>Lead time (days)<input class="input sm" type="number" value={f.leadDays} onInput={set('leadDays')} /></label>
             <label>Unit cost ($)<input class="input sm" type="number" step="0.01" value={f.unitCost} onInput={set('unitCost')} /></label>
+            <label>Ships automatically<input class="input sm" placeholder="e.g. 40 a month from Lorren" value={f.autoShip} onInput={set('autoShip')} /></label>
+            <label>Note for purchasing<input class="input sm" placeholder="e.g. Ship to Acrylic Art for drilling" value={f.orderNote} onInput={set('orderNote')} /></label>
             <label class="row" style="gap:8px"><input type="checkbox" checked={f.inKit} onChange={set('inKit')} /> Part of the RAS-4 kit</label>
           </div>
           <div class="row" style="justify-content:flex-end">
             <button type="button" class="btn small primary" onClick={() => onAct({ kind: 'edit', no: part.no, fields: {
               desc: f.desc, supplier: f.supplier, supplierNo: f.supplierNo, perUnit: Number(f.perUnit) || 0, packSize: Math.max(1, Number(f.packSize) || 1), moq: Math.max(0, Number(f.moq) || 0),
               leadDays: Number(f.leadDays) || INVENTORY.defaultLeadDays, unitCost: f.unitCost === '' ? null : Number(f.unitCost), inKit: !!f.inKit,
+              autoShip: f.autoShip.trim(), orderNote: f.orderNote.trim(),
             } })}>Save details</button>
           </div>
         </>
@@ -349,7 +364,8 @@ function BuildPanel({ parts, sum, onDone }) {
 
 function ReceivePanel({ rows, onDone }) {
   const pending = rows.filter((r) => r.onOrder > 0);
-  const [lines, setLines] = useState(() => pending.map((r) => ({ no: r.no, qty: String(r.onOrder) })));
+  const auto = rows.filter((r) => String(r.autoShip || '').trim() && !(r.onOrder > 0));
+  const [lines, setLines] = useState(() => [...pending.map((r) => ({ no: r.no, qty: String(r.onOrder) })), ...auto.map((r) => ({ no: r.no, qty: '' }))]);
   const [add, setAdd] = useState('');
   const [ref, setRef] = useState('');
   const byNo = new Map(rows.map((r) => [keyOf(r.no), r]));
@@ -364,7 +380,7 @@ function ReceivePanel({ rows, onDone }) {
             const r = byNo.get(keyOf(l.no));
             return (
               <tr key={i}>
-                <td><b>{l.no}</b> <span class="muted">{r ? r.desc : 'Not on the parts list'}</span></td>
+                <td><b>{l.no}</b> <span class="muted">{r ? r.desc : 'Not on the parts list'}{r?.openPo ? ' · PO ' + r.openPo : ''}{r?.autoShip ? ' · ships automatically' : ''}</span></td>
                 <td style="width:130px"><input class="input sm" type="number" inputMode="numeric" value={l.qty} onInput={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, qty: e.currentTarget.value } : x)))} /></td>
                 <td style="width:60px"><button type="button" class="btn link" onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button></td>
               </tr>

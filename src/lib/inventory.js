@@ -82,7 +82,8 @@ export function plan(parts, fc, { goal = INVENTORY.goal, reviewDays = INVENTORY.
     const reorderAt = Math.ceil(per * (goal + leadUnits));
     const target = Math.ceil(per * (goal + leadUnits + reviewUnits));
     const moq = Math.max(0, num(p.moq));
-    const raw = position < reorderAt ? Math.max(target - position, moq) : 0;
+    const auto = String(p.autoShip || '').trim();
+    const raw = !auto && position < reorderAt ? Math.max(target - position, moq) : 0;
     const order = raw > 0 ? Math.ceil(raw / pack) * pack : 0;
     const cost = p.unitCost == null || p.unitCost === '' ? null : num(p.unitCost) * order;
     const usePerMonth = per * monthly;
@@ -90,7 +91,7 @@ export function plan(parts, fc, { goal = INVENTORY.goal, reviewDays = INVENTORY.
       ...p, kit: true, builds, need, short: Math.max(0, need - onHand), position, reorderAt, target,
       order, packs: order / pack, pack, moq, atMoq: order > 0 && moq > 0 && target - position < moq, cost,
       coversMonths: usePerMonth > 0 ? round1((position + order) / usePerMonth) : null,
-      status: order > 0 ? 'order' : onHand < need ? 'low' : 'ok',
+      status: auto ? 'auto' : order > 0 ? 'order' : onHand < need ? 'low' : 'ok',
     };
   });
 }
@@ -111,7 +112,7 @@ export function summary(parts, fc) {
 
 // ----- actions (queued changes) -----
 // kinds: adjust {no, change, reason} · count {no, value, reason} · receive {lines:[{no, qty}], ref}
-//        build {units, ref} · ordered {lines:[{no, qty}], ref} · edit {no, fields} · add {part}
+//        build {units, ref} · ordered {lines:[{no, qty}], ref} · onorder {no, value, po, reason} · edit {no, fields} · add {part}
 
 export const ADJUST_REASONS = ['Failed part', 'Found extra', 'Recount correction', 'Used for repair or spare', 'Other'];
 
@@ -142,6 +143,7 @@ export function applyInv(parts, a) {
         const p = find(l.no);
         if (!p || !num(l.qty)) continue;
         p.onOrder = Math.max(0, num(p.onOrder) - num(l.qty));
+        if (!p.onOrder) p.openPo = '';
         change(p, num(l.qty), { reason: 'Received', ref: a.ref || '' });
       }
       break;
@@ -156,6 +158,16 @@ export function applyInv(parts, a) {
         txns.push({ no: p.no, kind: 'ordered', change: 0, after: p.onHand, onOrder: p.onOrder, reason: 'Ordered ' + num(l.qty), ref: a.ref || '', by: a.by, at: a.at });
       }
       break;
+    case 'onorder': {
+      // Sets what is really on order (and its PO), e.g. after purchasing cross-checks open orders.
+      const p = find(a.no);
+      if (p) {
+        p.onOrder = Math.max(0, num(a.value));
+        p.openPo = String(a.po ?? p.openPo ?? '').trim();
+        txns.push({ no: p.no, kind: 'onorder', change: 0, after: p.onHand, onOrder: p.onOrder, reason: 'On order set to ' + p.onOrder + (a.reason ? ': ' + a.reason : ''), ref: p.openPo, by: a.by, at: a.at });
+      }
+      break;
+    }
     case 'edit': {
       const p = find(a.no);
       if (p) Object.assign(p, a.fields || {});
@@ -197,7 +209,7 @@ export function reorderEmail(lines, fc, { by = '', goal = INVENTORY.goal } = {})
       return '<tr><td style="' + td + '"><b>' + esc(r.no) + '</b></td><td style="' + td + '">' + esc(r.desc) + '</td><td style="' + td + '">' + esc(r.supplierNo || '') + '</td>'
         + '<td style="' + td + ';white-space:nowrap"><b>' + esc(qtyText(r)) + '</b></td>'
         + '<td style="' + td + ';text-align:right">' + (r.cost == null ? '' : money(r.cost)) + '</td>'
-        + '<td style="' + td + ';color:#555">' + (r.moq ? 'Minimum order ' + r.moq.toLocaleString('en-US') + '; ' : '') + r.onHand + ' on hand' + (r.onOrder ? ', ' + r.onOrder + ' on order' : '') + '; ' + r.perUnit + ' per unit; ' + r.leadDays + '-day lead</td></tr>';
+        + '<td style="' + td + ';color:#555">' + (r.orderNote ? '<b>' + esc(r.orderNote) + '</b>; ' : '') + (r.moq ? 'Minimum order ' + r.moq.toLocaleString('en-US') + '; ' : '') + r.onHand + ' on hand' + (r.onOrder ? ', ' + r.onOrder + ' on order' + (r.openPo ? ' (PO ' + esc(r.openPo) + ')' : '') : '') + '; ' + r.perUnit + ' per unit; ' + r.leadDays + '-day lead</td></tr>';
     }).join('');
     return '<p style="margin:16px 0 4px"><b>' + esc(s) + '</b></p><table style="border-collapse:collapse"><tr><th style="' + th + '">Part</th><th style="' + th + '">Description</th><th style="' + th + '">Supplier no.</th><th style="' + th + '">Order</th><th style="' + th + '">Est. cost</th><th style="' + th + '">Why</th></tr>' + rowsHtml + '</table>';
   }).join('');
@@ -220,6 +232,7 @@ export function reorderEmail(lines, fc, { by = '', goal = INVENTORY.goal } = {})
 const PART_COLUMNS = [
   ['Description', 'text'], ['Supplier', 'text'], ['SupplierPartNo', 'text'], ['OnHand', 'number'], ['OnOrder', 'number'],
   ['PerUnit', 'number'], ['PackSize', 'number'], ['LeadDays', 'number'], ['UnitCost', 'currency'], ['InKit', 'boolean'], ['MOQ', 'number'],
+  ['OpenPO', 'text'], ['AutoShip', 'text'], ['OrderNote', 'text'],
 ];
 const TXN_COLUMNS = [
   ['Kind', 'text'], ['Change', 'number'], ['OnHandAfter', 'number'], ['Units', 'number'], ['Reason', 'text'], ['Reference', 'text'], ['ChangedBy', 'text'],
@@ -275,6 +288,9 @@ export function partFromItem(item, cols = []) {
     leadDays: num(r('LeadDays'), INVENTORY.defaultLeadDays),
     unitCost: cost === undefined || cost === null || cost === '' ? null : num(cost),
     inKit: r('InKit') === true || r('InKit') === 'true' || r('InKit') === 'Yes',
+    openPo: r('OpenPO') || '',
+    autoShip: r('AutoShip') || '',
+    orderNote: r('OrderNote') || '',
   };
 }
 
@@ -282,6 +298,7 @@ const partFields = (p) => ({
   Title: p.no, Description: p.desc, Supplier: p.supplier || '', SupplierPartNo: p.supplierNo || '',
   OnHand: num(p.onHand), OnOrder: num(p.onOrder), PerUnit: num(p.perUnit), PackSize: num(p.packSize, 1) || 1,
   LeadDays: num(p.leadDays, INVENTORY.defaultLeadDays), UnitCost: p.unitCost == null ? undefined : num(p.unitCost), InKit: !!p.inKit, MOQ: num(p.moq),
+  OpenPO: p.openPo || '', AutoShip: p.autoShip || '', OrderNote: p.orderNote || '',
 });
 
 export async function fetchParts(graph, inv) {
@@ -371,7 +388,7 @@ export async function seedParts(graph, inv, seed, onRow) {
 // Corrections to the starting parts list, confirmed from supplier packing slips (Dec 2026).
 // Applied once to parts already in SharePoint, and only where a field still holds its old value,
 // so anything changed by hand in the app is left alone.
-export const CATALOG_VERSION = 5;
+export const CATALOG_VERSION = 6;
 export const CATALOG_FIXES = [
   { no: '150090', from: { supplierNo: 'X44-404' }, to: { supplierNo: 'SPO-4004' } },
   { no: 'CROSS-HB', from: { supplier: 'Clippard', supplierNo: '' }, to: { supplier: 'Keystone Components', supplierNo: 'X44-404' } },
@@ -412,6 +429,11 @@ export const CATALOG_FIXES = [
   { no: '172125', from: { packSize: 1 }, to: { packSize: 500 } },
   { no: '172126', from: { packSize: 1 }, to: { packSize: 500 } },
   { no: '931503', from: { packSize: 1 }, to: { packSize: 250 } },
+  // From purchasing, Dec 28 2026: Fibox ships to Acrylic Art for drilling; XL-R canisters ship
+  // automatically every month; the black silicone tubing is field-repair stock, not part of the kit.
+  { no: '801215', from: { orderNote: '' }, to: { orderNote: 'Ship to Acrylic Art for drilling' } },
+  { no: '931402', from: { autoShip: '' }, to: { autoShip: '40 a month from Lorren' } },
+  { no: '172114', from: { inKit: true }, to: { inKit: false } },
   // The cinching nut goes by its McMaster number, like the other McMaster parts. Count confirmed 300.
   { no: 'CINCH-NUT', from: { desc: 'Cinching nut' }, to: { desc: '18-8 Stainless Steel Locknut with External Tooth Lock Washer, 6-32 Thread Size' }, count: { from: 200, to: 300 }, rename: '96278A007' },
 ];

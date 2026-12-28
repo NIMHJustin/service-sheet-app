@@ -708,7 +708,7 @@
 "onHand": 850,
 "onOrder": 0,
 "perUnit": 10,
-"packSize": 1,
+"packSize": 250,
 "leadDays": 14,
 "unitCost": null,
 "inKit": true

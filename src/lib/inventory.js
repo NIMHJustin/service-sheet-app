@@ -372,7 +372,7 @@ export async function seedParts(graph, inv, seed, onRow) {
 // Corrections to the starting parts list, confirmed from supplier packing slips (Dec 2026).
 // Applied once to parts already in SharePoint, and only where a field still holds its old value,
 // so anything changed by hand in the app is left alone.
-export const CATALOG_VERSION = 3;
+export const CATALOG_VERSION = 4;
 export const CATALOG_FIXES = [
   { no: '150090', from: { supplierNo: 'X44-404' }, to: { supplierNo: 'SPO-4004' } },
   { no: 'CROSS-HB', from: { supplier: 'Clippard', supplierNo: '' }, to: { supplier: 'Keystone Components', supplierNo: 'X44-404' } },
@@ -412,6 +412,7 @@ export const CATALOG_FIXES = [
   { no: '172124', from: { packSize: 1 }, to: { packSize: 500 } },
   { no: '172125', from: { packSize: 1 }, to: { packSize: 500 } },
   { no: '172126', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '931503', from: { packSize: 1 }, to: { packSize: 250 } },
 ];
 
 const FIELD_DEFAULT = { packSize: 1, moq: 0 };

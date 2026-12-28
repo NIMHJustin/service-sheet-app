@@ -413,7 +413,7 @@ export function App() {
   return (
     <div class="app">
       <header class="top">
-        <button type="button" class="brand" onClick={() => setScreen('home')}>Service Sheet</button>
+        <button type="button" class="brand" onClick={() => setScreen('home')}><img src="/brand.png" alt="VetEquip" width="155" height="40" /><span>Service Sheet</span></button>
         <div class="grow" />
         <div class="tech">
           <label for="tech">Technician</label>

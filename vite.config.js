@@ -8,7 +8,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['logo.png', 'icons/*.png'],
+      includeAssets: ['logo.png', 'brand.png', 'icons/*.png'],
       manifest: {
         name: 'VetEquip Service Sheet',
         short_name: 'Service Sheet',

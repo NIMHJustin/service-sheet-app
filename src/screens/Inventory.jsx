@@ -267,7 +267,7 @@ function PartEditor({ part, onAct }) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState(ADJUST_REASONS[0]);
   const [note, setNote] = useState('');
-  const [f, setF] = useState({ perUnit: part.perUnit, packSize: part.packSize, leadDays: part.leadDays, unitCost: part.unitCost ?? '', supplier: part.supplier || '', supplierNo: part.supplierNo || '', desc: part.desc, inKit: !!part.inKit });
+  const [f, setF] = useState({ perUnit: part.perUnit, packSize: part.packSize, moq: part.moq || '', leadDays: part.leadDays, unitCost: part.unitCost ?? '', supplier: part.supplier || '', supplierNo: part.supplierNo || '', desc: part.desc, inKit: !!part.inKit });
   const n = Number(amount);
   const set = (k) => (e) => setF({ ...f, [k]: e.currentTarget.type === 'checkbox' ? e.currentTarget.checked : e.currentTarget.value });
   return (
@@ -305,13 +305,14 @@ function PartEditor({ part, onAct }) {
             <label>Supplier part no.<input class="input sm" value={f.supplierNo} onInput={set('supplierNo')} /></label>
             <label>Per RAS-4<input class="input sm" type="number" value={f.perUnit} onInput={set('perUnit')} /></label>
             <label>Amount per package<input class="input sm" type="number" value={f.packSize} onInput={set('packSize')} /></label>
+            <label>Minimum order (MOQ)<input class="input sm" type="number" value={f.moq} onInput={set('moq')} /></label>
             <label>Lead time (days)<input class="input sm" type="number" value={f.leadDays} onInput={set('leadDays')} /></label>
             <label>Unit cost ($)<input class="input sm" type="number" step="0.01" value={f.unitCost} onInput={set('unitCost')} /></label>
             <label class="row" style="gap:8px"><input type="checkbox" checked={f.inKit} onChange={set('inKit')} /> Part of the RAS-4 kit</label>
           </div>
           <div class="row" style="justify-content:flex-end">
             <button type="button" class="btn small primary" onClick={() => onAct({ kind: 'edit', no: part.no, fields: {
-              desc: f.desc, supplier: f.supplier, supplierNo: f.supplierNo, perUnit: Number(f.perUnit) || 0, packSize: Math.max(1, Number(f.packSize) || 1),
+              desc: f.desc, supplier: f.supplier, supplierNo: f.supplierNo, perUnit: Number(f.perUnit) || 0, packSize: Math.max(1, Number(f.packSize) || 1), moq: Math.max(0, Number(f.moq) || 0),
               leadDays: Number(f.leadDays) || INVENTORY.defaultLeadDays, unitCost: f.unitCost === '' ? null : Number(f.unitCost), inKit: !!f.inKit,
             } })}>Save details</button>
           </div>
@@ -407,7 +408,7 @@ function ReorderPanel({ lines, fc, by, mailGraph, online, onSent }) {
   return (
     <section class="card">
       <h2>Reorder request</h2>
-      <p class="muted" style="margin:0">Goes to {INVENTORY.reorderTo.join(', ')}, cc {INVENTORY.reorderCc.join(', ')}. Change any amount or untick parts you do not want. Amounts round up to whole packages. After it is sent, these amounts show as on order until you enter them as received.</p>
+      <p class="muted" style="margin:0">Goes to {INVENTORY.reorderTo.join(', ')}, cc {INVENTORY.reorderCc.join(', ')}. Change any amount or untick parts you do not want. Amounts round up to whole packages and to each supplier's minimum order. After it is sent, these amounts show as on order until you enter them as received.</p>
       <table class="imp">
         <thead><tr><th /><th>Part</th><th>Supplier</th><th class="num">On hand</th><th class="num">Order</th><th>Packages</th><th class="num">Est. cost</th></tr></thead>
         <tbody>
@@ -420,7 +421,10 @@ function ReorderPanel({ lines, fc, by, mailGraph, online, onSent }) {
                 <td>{r.supplier || <span class="warn-text">not set</span>}</td>
                 <td class="num">{r.onHand}</td>
                 <td class="num" style="width:110px"><input class="input sm" type="number" inputMode="numeric" value={r.qtyText} onInput={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, qtyText: e.currentTarget.value } : x)))} /></td>
-                <td class="muted">{c ? (r.pack > 1 ? c.packs + ' × ' + r.pack : 'pieces') : ''}</td>
+                <td class="muted">
+                  {c ? (r.pack > 1 ? c.packs + ' × ' + r.pack : 'pieces') : ''}
+                  {r.moq > 0 && <div class={c && c.order < r.moq ? 'warn-text' : ''} style="font-size:12px">{c && c.order < r.moq ? 'Below the ' + r.moq.toLocaleString() + ' minimum' : 'Minimum ' + r.moq.toLocaleString() + (r.atMoq ? ' (raised to minimum)' : '')}</div>}
+                </td>
                 <td class="num">{c && c.cost != null ? money(c.cost) : ''}</td>
               </tr>
             );

@@ -10,7 +10,8 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 1000
 },
 {
 "no": "130100",
@@ -36,7 +37,8 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 600
 },
 {
 "no": "130300",
@@ -88,7 +90,8 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 1000
 },
 {
 "no": "150090",
@@ -114,7 +117,8 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 1000
 },
 {
 "no": "150120",
@@ -140,7 +144,8 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 500
 },
 {
 "no": "150170",
@@ -153,7 +158,8 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 1000
 },
 {
 "no": "150180",
@@ -426,7 +432,8 @@
 "packSize": 1,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 100
 },
 {
 "no": "401033",
@@ -452,7 +459,8 @@
 "packSize": 1,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 500
 },
 {
 "no": "401801",
@@ -478,7 +486,8 @@
 "packSize": 1,
 "leadDays": 180,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 300
 },
 {
 "no": "411089",
@@ -582,7 +591,8 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 200
 },
 {
 "no": "701736",
@@ -621,7 +631,8 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 100
 },
 {
 "no": "732018",
@@ -634,7 +645,8 @@
 "packSize": 1,
 "leadDays": 7,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 100
 },
 {
 "no": "911109",
@@ -738,7 +750,8 @@
 "packSize": 1,
 "leadDays": 14,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 100
 },
 {
 "no": "801215",
@@ -751,7 +764,8 @@
 "packSize": 1,
 "leadDays": 21,
 "unitCost": null,
-"inKit": true
+"inKit": true,
+"moq": 40
 },
 {
 "no": "FRONT-PANEL",

@@ -158,3 +158,21 @@ test('catalog fixes only touch fields still at their old values', async () => {
     ['CINCH-NUT', { packSize: 100 }],
   ]);
 });
+
+test('reorder respects minimum order quantity and pack size', () => {
+  const part = { no: 'X', inKit: true, perUnit: 1, onHand: 0, onOrder: 0, packSize: 1, leadDays: 28, moq: 1000 };
+  const [r] = plan([part], { monthly: 8 });
+  assert.equal(r.order, 1000);
+  assert.equal(r.atMoq, true);
+  const [r2] = plan([{ ...part, moq: 0, packSize: 100 }], { monthly: 8 });
+  assert.equal(r2.order % 100, 0);
+  assert.equal(r2.atMoq, false);
+  const [r3] = plan([{ ...part, onHand: 500 }], { monthly: 8 });
+  assert.equal(r3.order, 0); // above reorder point: MOQ never forces an order on its own
+});
+
+test('catalog fixes fill in MOQs that are not set yet', async () => {
+  const { catalogFixActions } = await import('../src/lib/inventory.js');
+  const a = catalogFixActions([{ no: '150080' }, { no: '150110', moq: 250 }]);
+  assert.deepEqual(a.map((x) => [x.no, x.fields]), [['150080', { moq: 1000 }]]);
+});

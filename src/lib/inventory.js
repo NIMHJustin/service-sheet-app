@@ -81,12 +81,14 @@ export function plan(parts, fc, { goal = INVENTORY.goal, reviewDays = INVENTORY.
     const reviewUnits = (monthly * reviewDays) / DAYS_PER_MONTH;
     const reorderAt = Math.ceil(per * (goal + leadUnits));
     const target = Math.ceil(per * (goal + leadUnits + reviewUnits));
-    const order = position < reorderAt ? Math.ceil((target - position) / pack) * pack : 0;
+    const moq = Math.max(0, num(p.moq));
+    const raw = position < reorderAt ? Math.max(target - position, moq) : 0;
+    const order = raw > 0 ? Math.ceil(raw / pack) * pack : 0;
     const cost = p.unitCost == null || p.unitCost === '' ? null : num(p.unitCost) * order;
     const usePerMonth = per * monthly;
     return {
       ...p, kit: true, builds, need, short: Math.max(0, need - onHand), position, reorderAt, target,
-      order, packs: order / pack, pack, cost,
+      order, packs: order / pack, pack, moq, atMoq: order > 0 && moq > 0 && target - position < moq, cost,
       coversMonths: usePerMonth > 0 ? round1((position + order) / usePerMonth) : null,
       status: order > 0 ? 'order' : onHand < need ? 'low' : 'ok',
     };
@@ -195,7 +197,7 @@ export function reorderEmail(lines, fc, { by = '', goal = INVENTORY.goal } = {})
       return '<tr><td style="' + td + '"><b>' + esc(r.no) + '</b></td><td style="' + td + '">' + esc(r.desc) + '</td><td style="' + td + '">' + esc(r.supplierNo || '') + '</td>'
         + '<td style="' + td + ';white-space:nowrap"><b>' + esc(qtyText(r)) + '</b></td>'
         + '<td style="' + td + ';text-align:right">' + (r.cost == null ? '' : money(r.cost)) + '</td>'
-        + '<td style="' + td + ';color:#555">' + r.onHand + ' on hand' + (r.onOrder ? ', ' + r.onOrder + ' on order' : '') + '; ' + r.perUnit + ' per unit; ' + r.leadDays + '-day lead</td></tr>';
+        + '<td style="' + td + ';color:#555">' + (r.moq ? 'Minimum order ' + r.moq.toLocaleString('en-US') + '; ' : '') + r.onHand + ' on hand' + (r.onOrder ? ', ' + r.onOrder + ' on order' : '') + '; ' + r.perUnit + ' per unit; ' + r.leadDays + '-day lead</td></tr>';
     }).join('');
     return '<p style="margin:16px 0 4px"><b>' + esc(s) + '</b></p><table style="border-collapse:collapse"><tr><th style="' + th + '">Part</th><th style="' + th + '">Description</th><th style="' + th + '">Supplier no.</th><th style="' + th + '">Order</th><th style="' + th + '">Est. cost</th><th style="' + th + '">Why</th></tr>' + rowsHtml + '</table>';
   }).join('');
@@ -217,7 +219,7 @@ export function reorderEmail(lines, fc, { by = '', goal = INVENTORY.goal } = {})
 
 const PART_COLUMNS = [
   ['Description', 'text'], ['Supplier', 'text'], ['SupplierPartNo', 'text'], ['OnHand', 'number'], ['OnOrder', 'number'],
-  ['PerUnit', 'number'], ['PackSize', 'number'], ['LeadDays', 'number'], ['UnitCost', 'currency'], ['InKit', 'boolean'],
+  ['PerUnit', 'number'], ['PackSize', 'number'], ['LeadDays', 'number'], ['UnitCost', 'currency'], ['InKit', 'boolean'], ['MOQ', 'number'],
 ];
 const TXN_COLUMNS = [
   ['Kind', 'text'], ['Change', 'number'], ['OnHandAfter', 'number'], ['Units', 'number'], ['Reason', 'text'], ['Reference', 'text'], ['ChangedBy', 'text'],
@@ -269,6 +271,7 @@ export function partFromItem(item, cols = []) {
     onOrder: num(r('OnOrder')),
     perUnit: num(r('PerUnit')),
     packSize: num(r('PackSize'), 1) || 1,
+    moq: num(r('MOQ')),
     leadDays: num(r('LeadDays'), INVENTORY.defaultLeadDays),
     unitCost: cost === undefined || cost === null || cost === '' ? null : num(cost),
     inKit: r('InKit') === true || r('InKit') === 'true' || r('InKit') === 'Yes',
@@ -278,7 +281,7 @@ export function partFromItem(item, cols = []) {
 const partFields = (p) => ({
   Title: p.no, Description: p.desc, Supplier: p.supplier || '', SupplierPartNo: p.supplierNo || '',
   OnHand: num(p.onHand), OnOrder: num(p.onOrder), PerUnit: num(p.perUnit), PackSize: num(p.packSize, 1) || 1,
-  LeadDays: num(p.leadDays, INVENTORY.defaultLeadDays), UnitCost: p.unitCost == null ? undefined : num(p.unitCost), InKit: !!p.inKit,
+  LeadDays: num(p.leadDays, INVENTORY.defaultLeadDays), UnitCost: p.unitCost == null ? undefined : num(p.unitCost), InKit: !!p.inKit, MOQ: num(p.moq),
 });
 
 export async function fetchParts(graph, inv) {
@@ -369,7 +372,7 @@ export async function seedParts(graph, inv, seed, onRow) {
 // Corrections to the starting parts list, confirmed from supplier packing slips (Dec 2026).
 // Applied once to parts already in SharePoint, and only where a field still holds its old value,
 // so anything changed by hand in the app is left alone.
-export const CATALOG_VERSION = 1;
+export const CATALOG_VERSION = 2;
 export const CATALOG_FIXES = [
   { no: '150090', from: { supplierNo: 'X44-404' }, to: { supplierNo: 'SPO-4004' } },
   { no: 'CROSS-HB', from: { supplier: 'Clippard', supplierNo: '' }, to: { supplier: 'Keystone Components', supplierNo: 'X44-404' } },
@@ -383,9 +386,25 @@ export const CATALOG_FIXES = [
   { no: '94639A567', from: { packSize: 1 }, to: { packSize: 100 } },
   { no: '98019A355', from: { supplierNo: '98019a355', packSize: 1 }, to: { supplierNo: '98019A355', packSize: 50 } },
   { no: '91292A816', from: { packSize: 1 }, to: { packSize: 10 } },
+  // Minimum order quantities from supplier emails (Jun 2024 to Aug 2026).
+  { no: "101010", from: {moq: 0}, to: {moq: 1000} },
+  { no: "130200", from: {moq: 0}, to: {moq: 600} },
+  { no: "150080", from: {moq: 0}, to: {moq: 1000} },
+  { no: "150110", from: {moq: 0}, to: {moq: 1000} },
+  { no: "150160", from: {moq: 0}, to: {moq: 500} },
+  { no: "150170", from: {moq: 0}, to: {moq: 1000} },
+  { no: "401013", from: {moq: 0}, to: {moq: 100} },
+  { no: "401040", from: {moq: 0}, to: {moq: 500} },
+  { no: "411080", from: {moq: 0}, to: {moq: 300} },
+  { no: "701735", from: {moq: 0}, to: {moq: 200} },
+  { no: "732016", from: {moq: 0}, to: {moq: 100} },
+  { no: "732018", from: {moq: 0}, to: {moq: 100} },
+  { no: "801215", from: {moq: 0}, to: {moq: 40} },
+  { no: "971002", from: {moq: 0}, to: {moq: 100} },
 ];
 
-const same = (a, b) => (typeof b === 'number' ? num(a, 1) === b : String(a ?? '').trim() === String(b ?? ''));
+const FIELD_DEFAULT = { packSize: 1, moq: 0 };
+const same = (k, a, b) => (typeof b === 'number' ? num(a, FIELD_DEFAULT[k] ?? 0) === b : String(a ?? '').trim() === String(b ?? ''));
 
 // Edit actions for the fixes that still apply to these parts.
 export function catalogFixActions(parts, fixes = CATALOG_FIXES) {
@@ -394,7 +413,7 @@ export function catalogFixActions(parts, fixes = CATALOG_FIXES) {
     const p = parts.find((x) => keyOf(x.no) === keyOf(f.no));
     if (!p) continue;
     const fields = {};
-    for (const [k, v] of Object.entries(f.to)) if (same(p[k], f.from[k]) && !same(p[k], v)) fields[k] = v;
+    for (const [k, v] of Object.entries(f.to)) if (same(k, p[k], f.from[k]) && !same(k, p[k], v)) fields[k] = v;
     if (Object.keys(fields).length) out.push({ kind: 'edit', no: p.no, fields, reason: 'Supplier details from packing slips' });
   }
   return out;

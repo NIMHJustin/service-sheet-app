@@ -372,7 +372,7 @@ export async function seedParts(graph, inv, seed, onRow) {
 // Corrections to the starting parts list, confirmed from supplier packing slips (Dec 2026).
 // Applied once to parts already in SharePoint, and only where a field still holds its old value,
 // so anything changed by hand in the app is left alone.
-export const CATALOG_VERSION = 2;
+export const CATALOG_VERSION = 3;
 export const CATALOG_FIXES = [
   { no: '150090', from: { supplierNo: 'X44-404' }, to: { supplierNo: 'SPO-4004' } },
   { no: 'CROSS-HB', from: { supplier: 'Clippard', supplierNo: '' }, to: { supplier: 'Keystone Components', supplierNo: 'X44-404' } },
@@ -401,6 +401,17 @@ export const CATALOG_FIXES = [
   { no: "732018", from: {moq: 0}, to: {moq: 100} },
   { no: "801215", from: {moq: 0}, to: {moq: 40} },
   { no: "971002", from: {moq: 0}, to: {moq: 100} },
+  // Pack sizes confirmed Dec 2026: tubing in 500 ft packs, VaporGuard filters in packs of 40.
+  { no: '931402', from: { packSize: 1 }, to: { packSize: 40 } },
+  { no: '172102', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '172114', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '172120', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '172121', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '172122', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '172123', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '172124', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '172125', from: { packSize: 1 }, to: { packSize: 500 } },
+  { no: '172126', from: { packSize: 1 }, to: { packSize: 500 } },
 ];
 
 const FIELD_DEFAULT = { packSize: 1, moq: 0 };

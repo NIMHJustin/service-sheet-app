@@ -221,7 +221,7 @@
 "onHand": 250,
 "onOrder": 0,
 "perUnit": 4,
-"packSize": 1,
+"packSize": 500,
 "leadDays": 14,
 "unitCost": null,
 "inKit": true
@@ -260,7 +260,7 @@
 "onHand": 10,
 "onOrder": 0,
 "perUnit": 6,
-"packSize": 1,
+"packSize": 500,
 "leadDays": 2,
 "unitCost": null,
 "inKit": true
@@ -273,7 +273,7 @@
 "onHand": 0,
 "onOrder": 0,
 "perUnit": 6,
-"packSize": 1,
+"packSize": 500,
 "leadDays": 28,
 "unitCost": null,
 "inKit": true
@@ -286,7 +286,7 @@
 "onHand": 0,
 "onOrder": 0,
 "perUnit": 6,
-"packSize": 1,
+"packSize": 500,
 "leadDays": 28,
 "unitCost": null,
 "inKit": true
@@ -299,7 +299,7 @@
 "onHand": 0,
 "onOrder": 0,
 "perUnit": 6,
-"packSize": 1,
+"packSize": 500,
 "leadDays": 28,
 "unitCost": null,
 "inKit": true
@@ -312,7 +312,7 @@
 "onHand": 0,
 "onOrder": 0,
 "perUnit": 6,
-"packSize": 1,
+"packSize": 500,
 "leadDays": 28,
 "unitCost": null,
 "inKit": true
@@ -325,7 +325,7 @@
 "onHand": 0,
 "onOrder": 0,
 "perUnit": 6,
-"packSize": 1,
+"packSize": 500,
 "leadDays": 28,
 "unitCost": null,
 "inKit": true
@@ -338,7 +338,7 @@
 "onHand": 0,
 "onOrder": 0,
 "perUnit": 6,
-"packSize": 1,
+"packSize": 500,
 "leadDays": 28,
 "unitCost": null,
 "inKit": true
@@ -351,7 +351,7 @@
 "onHand": 500,
 "onOrder": 0,
 "perUnit": 6,
-"packSize": 1,
+"packSize": 500,
 "leadDays": 28,
 "unitCost": null,
 "inKit": true
@@ -682,7 +682,7 @@
 "onHand": 40,
 "onOrder": 0,
 "perUnit": 2,
-"packSize": 1,
+"packSize": 40,
 "leadDays": 7,
 "unitCost": null,
 "inKit": true

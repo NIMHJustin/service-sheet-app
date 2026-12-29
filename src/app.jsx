@@ -427,6 +427,18 @@ export function App() {
         <button type="button" class="btn" onClick={() => setScreen('fleet')}>Fleet{alerts.overdueLoans.length + alerts.testsDue.length ? ' · ' + (alerts.overdueLoans.length + alerts.testsDue.length) + ' due' : ''}</button>
         <button type="button" class="btn" onClick={() => setScreen('outbox')}>Outbox · {pendingCount + fleetWaiting} waiting</button>
       </header>
+      {authReady && !account && (
+        <div class="banner warn" role="status">
+          <span class="grow">You're not signed in. Records save on this tablet but won't upload until you sign in with your VetEquip Microsoft account.</span>
+          <button type="button" class="btn small primary" disabled={!online} onClick={signIn}>{online ? 'Sign in with Microsoft' : 'Sign in when online'}</button>
+        </div>
+      )}
+      {authReady && account && signInNeeded && (
+        <div class="banner warn" role="status">
+          <span class="grow">Your Microsoft sign-in has expired. Your records are safe on this tablet.</span>
+          <button type="button" class="btn small primary" disabled={!online} onClick={signIn}>Sign in again</button>
+        </div>
+      )}
       {update && (
         <div class="banner info" role="status">
           <span class="grow">A new version of the app is ready. Your work is saved.</span>

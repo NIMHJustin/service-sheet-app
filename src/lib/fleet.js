@@ -271,7 +271,7 @@ export async function recordFleetService(graph, rec) {
   const older = unit.lastService && rec.date < unit.lastService;
   const { unit: updated, passed } = serviceUpdate(unit, rec);
   if (!older) await saveUnit(graph, fl, updated);
-  const what = rec.serviceType === 'Full cleaning and calibration' ? 'Cleaning and calibration' : 'Efficacy test';
+  const what = rec.serviceType === 'Full cleaning and calibration' ? 'Cleaning and calibration' : rec.serviceType === 'Preventative annual maintenance' ? 'Preventative annual maintenance' : 'Efficacy test';
   await saveMove(graph, fl, {
     sn: unit.sn, movement: 'Serviced', date: rec.date, tn: rec.tn, tech: rec.tech,
     notes: (passed ? what + ' passed' : what + ' recorded; not all readings or items passed') + (rec.imported ? ' (imported report)' : ''),

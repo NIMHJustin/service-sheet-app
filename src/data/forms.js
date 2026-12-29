@@ -1,7 +1,9 @@
 // Form structure, shared by the screens, the PDF certificate and the SharePoint upload.
-// Field tuple: [id, label, type, listKey?]   type: 'in' text with suggestions, 'ck' checklist, 'ta' long text
+// Field tuple: [id, label, type, listKey?]   type: 'in' text with suggestions, 'ck' checklist, 'ta' long text,
+//   'cnt' a count per gas (listKey 'yoke' or 'flow'); the summary text, e.g. '2x O2, 1x Medical Air', is kept under the id
 
-export const SERVICE_TYPES = ['Efficacy test', 'Full cleaning and calibration'];
+export const PAM = 'Preventative annual maintenance';
+export const SERVICE_TYPES = ['Efficacy test', 'Full cleaning and calibration', PAM];
 export const LOCATIONS = ['Field', 'Shop'];
 export const CC = SERVICE_TYPES[1];
 
@@ -25,19 +27,19 @@ export function sections(mode) {
     key: 'machine', label: 'Machine', kind: 'fields', groups: [
       { title: 'Anesthesia machine', fields: [['mMfr', 'Manufacturer', 'in', 'mfr'], ['mModel', 'Model', 'in', 'machine'], ['mSn', 'Serial number', 'in']] },
       { title: 'O2 piped-in connection', fields: [['o2Type', 'Type', 'in', 'o2'], ['o2Gauge', 'Gauge', 'in', 'gauge'], ['o2Valve', 'Check valve', 'ck'], ['o2Leak', 'Leak test', 'ck'], ['o2Flush', 'O2 flush', 'ck']] },
-      { title: 'Cylinder yoke(s)', fields: [['yType', 'Type', 'in', 'cyl'], ['yValve', 'Check valve', 'ck'], ['yLeak', 'Leak test', 'ck'], ['yGauge', 'Gauge / regulator', 'ck']] },
-      { title: 'Flowmeter(s)', fields: [['fType', 'Type', 'in', 'gas'], ['fRange', 'Range', 'in', 'flow'], ['fClean', 'Clean and unobstructed', 'ck'], ['fSeals', 'Gaskets, seals and flowstops', 'ck'], ['fLeak', 'Leak tests', 'ck'], ['fRates', 'Flow rates verified', 'ck'], ['fStop', 'Mechanical control stop', 'ck']] },
-      { title: 'Waste gas scavenging', fields: [['sType', 'Type', 'in', 'scav'], ['sChecked', 'Checked', 'in', 'canister']] },
+      { title: 'Cylinder yoke(s)', fields: [['yType', 'Number of yokes by gas', 'cnt', 'yoke'], ['yValve', 'Check valve', 'ck'], ['yLeak', 'Leak test', 'ck'], ['yGauge', 'Gauge / regulator', 'ck']] },
+      { title: 'Flowmeter(s)', fields: [['fType', 'Number of flowmeters by gas', 'cnt', 'flow'], ['fRange', 'Range', 'in', 'flow'], ['fClean', 'Clean and unobstructed', 'ck'], ['fSeals', 'Gaskets, seals and flowstops', 'ck'], ['fLeak', 'Leak tests', 'ck'], ['fRates', 'Flow rates verified', 'ck'], ['fStop', 'Mechanical control stop', 'ck']] },
+      { title: 'Waste gas scavenging', fields: [['sType', 'Type', 'in', 'scav'], ['sChecked', 'Checked', 'in', 'canister'], ['sWorks', 'Works as designed', 'ck']] },
     ],
   };
   const conc = {
     key: 'conc', label: 'O2 concentrator', kind: 'fields',
     toggle: { key: 'conc', q: 'Is an O2 concentrator present?' },
-    groups: [{ title: 'O2 concentrator', fields: [['ocMake', 'Make', 'in'], ['ocSn', 'Serial number', 'in'], ['ocPct', 'O2 concentration at 2 LPM (%)', 'in'], ['ocPsi', 'Pressure (psi)', 'in'], ['ocNotes', 'Comments', 'ta']] }],
+    groups: [{ title: 'O2 concentrator', fields: [['ocMake', 'Make', 'in', 'concMake'], ['ocSn', 'Serial number', 'in'], ['ocPct', 'O2 concentration at 2 LPM (%)', 'in'], ['ocPsi', 'Pressure (psi)', 'in'], ['ocNotes', 'Comments', 'ta']] }],
   };
   const vap = {
     key: 'vap', label: 'Vaporizer', kind: 'fields', groups: [
-      { title: 'Precision vaporizer', fields: [['vMfr', 'Manufacturer', 'in', 'vapMfr'], ['vModel', 'Model', 'in', 'vapModel'], ['vSn', 'Serial number', 'in'], ['vAgent', 'Agent used', 'in', 'agent'], ['vFill', 'Fill level', 'in', 'fill'], ['vLoc', 'Test location', 'in', 'testLoc'], ['vMon', 'Monitor used', 'in', 'monitor']] },
+      { title: 'Precision vaporizer', fields: [['vMfr', 'Manufacturer', 'in', 'vapMfr'], ['vModel', 'Model', 'in', 'vapModel'], ['vSn', 'Serial number', 'in'], ['vAgent', 'Agent used', 'in', 'agent'], ['vFill', 'Fill level', 'in', 'fill'], ['vLoc', 'Test location', 'in', 'testLoc']] },
       { title: 'Provisional inspection', fields: [['pRange', 'Dial range', 'in', 'dial'], ['pFillDev', 'Fill device', 'in', 'fillDev'], ['pPressure', 'Leak test pressure', 'in', 'pressure'], ['pDial', 'Dial stop', 'ck'], ['pSight', 'Sight glass', 'ck'], ['pBody', 'Body', 'ck'], ['pPorts', 'Inlet / outlet', 'ck'], ['pFill', 'Fill assembly', 'ck'], ['pLeak', 'Leak test', 'ck'], ['pLook', 'Appearance', 'ck']] },
     ],
   };
@@ -48,7 +50,7 @@ export function sections(mode) {
     groups: [
       { title: 'Gaskets and seals', fields: [['cBody', 'Body', 'ck'], ['cCan', 'Canister', 'ck'], ['cLeak', 'Leak test', 'ck']] },
       { title: 'Unidirectional valves', fields: [['uDisk', 'Disk', 'ck'], ['uDomes', 'Domes', 'ck'], ['uGaskets', 'Gaskets', 'ck'], ['uRings', 'O-rings', 'ck'], ['uDebris', 'Debris free', 'ck']] },
-      { title: 'Pop-off valve', fields: [['popMfr', 'Manufacturer', 'in', 'mfr'], ['popSize', 'Size', 'in'], ['popEnc', 'Enclosed', 'ck'], ['popSeal', 'Seal', 'ck'], ['popTube', 'Tubing', 'ck']] },
+      { title: 'Pop-off valve', fields: [['popMfr', 'Manufacturer', 'in', 'mfr'], ['popSize', 'Size', 'in', 'popSize'], ['popEnc', 'Enclosed', 'ck'], ['popSeal', 'Seal', 'ck'], ['popTube', 'Tubing', 'ck']] },
       { title: 'Manometer', fields: [['manSeal', 'Seal', 'ck'], ['manZero', 'Zero', 'ck'], ['manCal', 'Calibration check', 'ck']] },
       { title: 'Drain', fields: [['drSeal', 'Seal', 'ck'], ['drDebris', 'Debris free', 'ck']] },
     ],

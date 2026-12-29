@@ -360,16 +360,16 @@ function buildBlocks(rec) {
       ['Type', joinDot(v.fType, v.fRange)], ['Clean and unobstructed', v.fClean], ['Gaskets, seals and flowstops', v.fSeals],
       ['Leak tests', v.fLeak], ['Flow rates verified', v.fRates], ['Mechanical control stop', v.fStop],
     ], 120)));
-    left.push(section('Waste gas scavenging', rows([['Type', v.sType], ['Checked', v.sChecked]])));
+    left.push(section('Waste gas scavenging', rows([['Type', v.sType], ['Checked', v.sChecked], ...(v.sWorks ? [['Works as designed', v.sWorks]] : [])])));
     const mounted = [v.mMfr, v.mModel].filter((x) => String(x || '').trim()).join(' ');
     right.push(section('Precision vaporizer', pairs([
-      ...vapItems, ['Mounted on', mounted], ['Agent used', v.vAgent], ['Fill level', v.vFill], ['Test location', v.vLoc], ['Monitor', v.vMon],
+      ...vapItems, ['Mounted on', mounted], ['Agent used', v.vAgent], ['Fill level', v.vFill], ['Test location', v.vLoc], ...(v.vMon ? [['Monitor', v.vMon]] : []),
     ])));
     right.push(section('Vaporizer provisional inspection', pairs(insp)));
   } else {
     left.push(section('Precision vaporizer', rows([
       ['Manufacturer', v.vMfr], ['Model', v.vModel], ['Serial number', v.vSn], ['Agent used', v.vAgent],
-      ['Fill level', v.vFill], ['Test location', v.vLoc], ['Monitor used', v.vMon],
+      ['Fill level', v.vFill], ['Test location', v.vLoc], ...(v.vMon ? [['Monitor used', v.vMon]] : []),
     ], 82)));
     left.push(section('Vaporizer provisional inspection', rows(insp, 82)));
   }
@@ -396,9 +396,11 @@ function buildBlocks(rec) {
 export function renderCertificate(rec, logo) {
   const full = rec.mode === 'full';
   const cc = rec.serviceType === 'Full cleaning and calibration';
-  const title = full ? 'Anesthesia Machine Certification' : cc ? 'Vaporizer Cleaning and Calibration' : 'Vaporizer Efficacy Test';
+  const pam = rec.serviceType === 'Preventative annual maintenance';
+  const title = full ? (pam ? 'Preventative Annual Maintenance' : 'Anesthesia Machine Certification')
+    : pam ? 'Vaporizer Preventative Annual Maintenance' : cc ? 'Vaporizer Cleaning and Calibration' : 'Vaporizer Efficacy Test';
   // The first two notes describe an efficacy test only; a full cleaning and calibration keeps the annual-service note.
-  const notes = full ? [] : cc ? DISCLAIMERS.slice(2) : DISCLAIMERS;
+  const notes = full ? [] : cc || pam ? DISCLAIMERS.slice(2) : DISCLAIMERS;
   const maxChart = full ? 220 : 240;
   const avail = PAGE_H - 2 * M;
   const W = PAGE_W - 2 * M;

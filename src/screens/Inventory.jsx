@@ -315,11 +315,11 @@ function PartEditor({ part, onAct }) {
             <label>Description<input class="input sm" value={f.desc} onInput={set('desc')} /></label>
             <label>Supplier<input class="input sm" value={f.supplier} onInput={set('supplier')} /></label>
             <label>Supplier part no.<input class="input sm" value={f.supplierNo} onInput={set('supplierNo')} /></label>
-            <label>Per RAS-4<input class="input sm" type="number" value={f.perUnit} onInput={set('perUnit')} /></label>
-            <label>Amount per package<input class="input sm" type="number" value={f.packSize} onInput={set('packSize')} /></label>
-            <label>Minimum order (MOQ)<input class="input sm" type="number" value={f.moq} onInput={set('moq')} /></label>
-            <label>Lead time (days)<input class="input sm" type="number" value={f.leadDays} onInput={set('leadDays')} /></label>
-            <label>Unit cost ($)<input class="input sm" type="number" step="0.01" value={f.unitCost} onInput={set('unitCost')} /></label>
+            <label>Per RAS-4<input class="input sm" type="number" inputMode="decimal" value={f.perUnit} onInput={set('perUnit')} /></label>
+            <label>Amount per package<input class="input sm" type="number" inputMode="decimal" value={f.packSize} onInput={set('packSize')} /></label>
+            <label>Minimum order (MOQ)<input class="input sm" type="number" inputMode="decimal" value={f.moq} onInput={set('moq')} /></label>
+            <label>Lead time (days)<input class="input sm" type="number" inputMode="decimal" value={f.leadDays} onInput={set('leadDays')} /></label>
+            <label>Unit cost ($)<input class="input sm" type="number" inputMode="decimal" step="0.01" value={f.unitCost} onInput={set('unitCost')} /></label>
             <label>Ships automatically<input class="input sm" placeholder="e.g. 40 a month from Lorren" value={f.autoShip} onInput={set('autoShip')} /></label>
             <label>Note for purchasing<input class="input sm" placeholder="e.g. Ship to Acrylic Art for drilling" value={f.orderNote} onInput={set('orderNote')} /></label>
             <label class="row" style="gap:8px"><input type="checkbox" checked={f.inKit} onChange={set('inKit')} /> Part of the RAS-4 kit</label>

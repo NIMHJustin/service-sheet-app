@@ -1,9 +1,10 @@
 import { useState } from 'preact/hooks';
 import { sections, SITE_FIELDS, SERVICE_TYPES, LOCATIONS } from '../data/forms.js';
 import { SHOP_READY_EMAIL } from '../config.js';
-import { knownPayers } from '../lib/billing.js';
+import { knownPayers, serviceLabel } from '../lib/billing.js';
 import { passedAllTesting } from '../lib/upload.js';
-import { LISTS, CHECK_CHOICES, TECHNICIANS } from '../data/lists.js';
+import { LISTS, CHECK_CHOICES, TECHNICIANS, YOKE_GASES, FLOW_GASES } from '../data/lists.js';
+import { sentencesFor, allSentences, EZ_FLUSH_SENTENCE } from '../data/sentences.js';
 import { CATALOG as PARTS } from '../lib/partsFind.js';
 import {
   tolerancePct, readingRows, readingStats, itemsFailed, nextTrackingNumber, noteLine,
@@ -173,12 +174,22 @@ function Field({ f, group, rec, change, locked, payers = [] }) {
     const opts = listKey === 'payers' ? payers.map((p) => p.billTo).filter(Boolean)
       : listKey === 'payerPos' ? [...new Set(payers.map((p) => p.po).filter(Boolean))]
       : LISTS[listKey] || [];
+    const serial = SERIAL_FIELDS.includes(id);
+    const unit = UNIT_SUFFIX[id];
+    const input = (
+      <input id={'f_' + id} class="input" type="text" list={opts.length ? 'l_' + id : undefined} value={v} disabled={locked}
+        autocomplete="off" inputMode={KEYPAD[id]} autocapitalize={serial ? 'characters' : undefined}
+        onInput={(e) => {
+          let val = e.currentTarget.value;
+          if (serial) val = val.toUpperCase();
+          if (unit) val = val.replace(unit.strip, '');
+          set(val);
+        }} />
+    );
     return (
       <div class="field">
         <label for={'f_' + id}>{label}</label>
-        <input id={'f_' + id} class="input" type="text" list={opts.length ? 'l_' + id : undefined} value={v} disabled={locked}
-          autocomplete="off" inputMode={id === 'zip' || id === 'ocPct' || id === 'ocPsi' ? 'decimal' : undefined}
-          onInput={(e) => set(e.currentTarget.value)} />
+        {unit ? <div class="suffix">{input}<span aria-hidden="true">{unit.text}</span></div> : input}
         {opts.length > 0 && <datalist id={'l_' + id}>{opts.map((o) => <option value={o} key={o} />)}</datalist>}
       </div>
     );
@@ -188,6 +199,35 @@ function Field({ f, group, rec, change, locked, payers = [] }) {
       <div class="field span-all">
         <label for={'f_' + id}>{label}</label>
         <textarea id={'f_' + id} rows={4} value={v} onInput={(e) => set(e.currentTarget.value)} />
+        <SentencePicker options={sentencesFor(group)} onPick={(t) => set(addLine(v, t))} />
+      </div>
+    );
+  }
+  if (type === 'cnt') {
+    const gases = listKey === 'yoke' ? YOKE_GASES : FLOW_GASES;
+    const setCount = (key, n) => change((r) => {
+      const values = { ...r.values, [id + '_' + key]: n > 0 ? String(n) : '' };
+      values[id] = countSummary(values, id, gases);
+      return { ...r, values };
+    });
+    return (
+      <div class="span-all">
+        <div class="lbl" style="margin-bottom:6px">{label}</div>
+        <div class="counts">
+          {gases.map(([key, name]) => {
+            const n = Number(rec.values[id + '_' + key]) || 0;
+            return (
+              <div class="count" key={key}>
+                <span>{name}</span>
+                <button type="button" class="btn small" aria-label={'One less ' + name} disabled={!n} onClick={() => setCount(key, n - 1)}>−</button>
+                <input class="input sm" type="text" inputMode="numeric" aria-label={name + ' count'} value={n || ''} placeholder="0"
+                  onInput={(e) => setCount(key, Math.max(0, parseInt(e.currentTarget.value.replace(/\D/g, ''), 10) || 0))} />
+                <button type="button" class="btn small" aria-label={'One more ' + name} onClick={() => setCount(key, n + 1)}>+</button>
+              </div>
+            );
+          })}
+        </div>
+        {v && !gases.some(([key]) => rec.values[id + '_' + key]) && <p class="muted" style="margin:6px 0 0">Entered before: {v}</p>}
       </div>
     );
   }
@@ -212,12 +252,17 @@ function Field({ f, group, rec, change, locked, payers = [] }) {
           ))}
         </div>
       </div>
+      {id === 'o2Flush' && isEz(rec.values.mMfr) && (
+        <p class="warn-text" style="margin:6px 0 0">EZ Anesthesia: the O2 flush has no momentary release and stays on when pressed. Choose See notes and record it.</p>
+      )}
       {v === 'See notes' && (
         <div class="note-row">
-          <input class="input" type="text" aria-label={'Note for ' + label} placeholder="Write the note for this item" value={draft}
+          <input class="input" type="text" aria-label={'Note for ' + label} placeholder="Write the note, or pick a common sentence" value={draft}
+            list={'s_' + id}
             onInput={(e) => { const val = e.currentTarget.value; change((r) => ({ ...r, noteDraft: { ...r.noteDraft, [id]: val } })); }} />
           <button type="button" class="icon-btn" aria-label="Add this note to the comments" disabled={!draft.trim() || sent} onClick={sendNote}><CheckIcon /></button>
           <span class="ok-text" style="width:150px">{sent ? 'Added to comments' : ''}</span>
+          <datalist id={'s_' + id}>{(id === 'o2Flush' && isEz(rec.values.mMfr) ? [EZ_FLUSH_SENTENCE, ...sentencesFor(group)] : sentencesFor(group)).map((o) => <option value={o} key={o} />)}</datalist>
         </div>
       )}
     </div>
@@ -291,6 +336,7 @@ function Notes({ rec, change }) {
       <section class="card">
         <label for="comments"><h2>Comments</h2></label>
         <textarea id="comments" rows={6} value={rec.comments} onInput={(e) => { const v = e.currentTarget.value; change((r) => ({ ...r, comments: v })); }} />
+        <SentencePicker options={allSentences()} onPick={(t) => change((r) => ({ ...r, comments: addLine(r.comments, t) }))} />
       </section>
 
       <section class="card">
@@ -335,7 +381,7 @@ function Notes({ rec, change }) {
         ))}
         <div class="totals">
           <div class="field">
-            <label for="fee">{rec.mode === 'full' ? 'Machine + vaporizer certification' : 'Vaporizer efficacy test'} ($)</label>
+            <label for="fee">{serviceLabel(rec)} ($)</label>
             <input id="fee" class="input" style="width:160px" type="text" inputMode="decimal" value={rec.fee} onInput={(e) => { const v = e.currentTarget.value; change((r) => ({ ...r, fee: v })); }} />
           </div>
           <p class="grow muted" style="margin:0;font-size:14px;min-width:200px">Recorded in SharePoint with the record. Not printed on the certificate and not added to the parts.</p>
@@ -421,5 +467,26 @@ function Review({ rec, change, tn, preview }) {
         <span class="muted">Submitting saves the record and its certificate on this tablet. It uploads to SharePoint the next time you are online. Service date {usDate(rec.date)}.</span>
       </div>
     </>
+  );
+}
+
+const SERIAL_FIELDS = ['mSn', 'vSn', 'ocSn'];
+// Number pad for number fields; the phone keypad for phone numbers.
+const KEYPAD = { zip: 'numeric', phone: 'tel', ocPct: 'decimal', ocPsi: 'decimal' };
+const UNIT_SUFFIX = { ocPct: { text: '%', strip: /\s*%/g }, ocPsi: { text: 'psi', strip: /\s*psi/gi } };
+const isEz = (mfr) => /^\s*ez\b/i.test(String(mfr || ''));
+const addLine = (text, line) => (String(text || '').trim() ? String(text).replace(/\s+$/, '') + '\n' + line : line);
+
+// '2x O2, 1x Medical Air' from the per-gas counts.
+export function countSummary(values, id, gases) {
+  return gases.map(([key, name]) => [Number(values[id + '_' + key]) || 0, name]).filter(([n]) => n > 0).map(([n, name]) => n + 'x ' + name).join(', ');
+}
+
+function SentencePicker({ options, onPick }) {
+  return (
+    <select class="sm sentence-pick" value="" aria-label="Add a common sentence" onChange={(e) => { const t = e.currentTarget.value; if (t) onPick(t); e.currentTarget.value = ''; }}>
+      <option value="">Add a common sentence…</option>
+      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
   );
 }

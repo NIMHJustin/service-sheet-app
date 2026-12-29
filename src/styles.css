@@ -209,3 +209,11 @@ table.inv tr.open td { background: #F5F8FB; }
 .grid2 label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .mail-preview { margin-top: 10px; padding: 14px; border: 1px solid var(--soft); border-radius: 10px; background: #fff; font-size: 14px; overflow-x: auto; }
 .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.counts { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.count { display: flex; align-items: center; gap: 6px; }
+.count > span { min-width: 92px; }
+.count .input { width: 56px; text-align: center; }
+.suffix { display: flex; align-items: center; gap: 8px; }
+.suffix .input { flex: 1; min-width: 0; }
+.suffix span { color: var(--muted); font-size: 16px; }
+.sentence-pick { margin-top: 8px; max-width: 100%; }

@@ -56,7 +56,9 @@ const num = (v) => {
 };
 
 export function serviceLabel(r) {
-  if (r.mode === 'full') return 'Machine + vaporizer certification';
+  const pam = r.serviceType === 'Preventative annual maintenance';
+  if (r.mode === 'full') return pam ? 'Machine + vaporizer preventative annual maintenance' : 'Machine + vaporizer certification';
+  if (pam) return 'Vaporizer preventative annual maintenance';
   return r.serviceType === 'Full cleaning and calibration' ? 'Vaporizer cleaning and calibration' : 'Vaporizer efficacy test';
 }
 

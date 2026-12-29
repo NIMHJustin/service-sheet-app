@@ -136,3 +136,10 @@ test('billing email copies Bob only for shop service', async () => {
   assert.deepEqual(billingCc([{ location: 'Field' }]), []);
   assert.deepEqual(billingCc([{ location: 'Field' }, { location: 'Shop' }]), ['bob@vetequip.com']);
 });
+
+test('preventative annual maintenance has its own billing line', async () => {
+  const { serviceLabel } = await import('../src/lib/billing.js');
+  assert.equal(serviceLabel({ mode: 'vap', serviceType: 'Preventative annual maintenance' }), 'Vaporizer preventative annual maintenance');
+  assert.equal(serviceLabel({ mode: 'full', serviceType: 'Preventative annual maintenance' }), 'Machine + vaporizer preventative annual maintenance');
+  assert.equal(serviceLabel({ mode: 'full', serviceType: 'Efficacy test' }), 'Machine + vaporizer certification');
+});

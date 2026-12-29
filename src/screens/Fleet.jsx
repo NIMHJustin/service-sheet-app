@@ -29,7 +29,7 @@ function Text({ id, label, value, set, list, type = 'text', required }) {
 
 function ActionForm({ unit, kind, facilities, onDone, onCancel, units }) {
   const [f, setF] = useState({ date: todayIso(), facility: '', customerSn: '', dueBack: '', notes: '', inSn: '', inMfr: '', inModel: '', inAgent: 'Isoflurane', status: 'In stock' });
-  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+  const set = (k) => (v) => setF((x) => ({ ...x, [k]: /sn$/i.test(k) ? String(v).toUpperCase() : v }));
   const clash = kind === 'exchange' && f.inSn.trim() && units.some((u) => normSn(u.sn) === normSn(f.inSn) && ACTIVE(u));
   let ok = !!f.date;
   if (kind === 'loanOut') ok = ok && f.facility.trim();
@@ -79,7 +79,7 @@ function ActionForm({ unit, kind, facilities, onDone, onCancel, units }) {
 
 function AddForm({ units, onDone, onCancel }) {
   const [f, setF] = useState({ sn: '', fleet: 'Loan', mfr: '', model: '', agent: 'Isoflurane', lastService: '', status: 'In stock', notes: '' });
-  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+  const set = (k) => (v) => setF((x) => ({ ...x, [k]: /sn$/i.test(k) ? String(v).toUpperCase() : v }));
   const dup = f.sn.trim() && units.some((u) => normSn(u.sn) === normSn(f.sn) && ACTIVE(u));
   const ok = f.sn.trim() && !dup;
   return (

@@ -109,7 +109,7 @@ export function Dashboard({ load, units, online, goFleet, signIn, onSignInNeeded
                   <tr key={u.sn}>
                     <td>{u.facility || '-'}</td>
                     <td>{u.sn}{u.model ? <span class="muted"> · {u.model}</span> : ''}</td>
-                    <td>{usDate(u.last)} · {u.lastType === 'Full cleaning and calibration' ? 'CC' : 'efficacy'}{u.lastPassed ? '' : ' (failed)'}</td>
+                    <td>{usDate(u.last)} · {u.lastType === 'Full cleaning and calibration' ? 'CC' : u.lastType === 'Preventative annual maintenance' ? 'PAM' : 'efficacy'}{u.lastPassed ? '' : ' (failed)'}</td>
                     <td class={u.daysToDue < 0 ? 'bad' : 'warn-text'}>{usDate(u.due)}{u.daysToDue < 0 ? ' · ' + -u.daysToDue + ' days ago' : ''}</td>
                   </tr>
                 ))}

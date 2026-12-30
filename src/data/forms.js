@@ -39,7 +39,7 @@ export function sections(mode) {
   };
   const vap = {
     key: 'vap', label: 'Vaporizer', kind: 'fields', groups: [
-      { title: 'Precision vaporizer', fields: [['vMfr', 'Manufacturer', 'in', 'vapMfr'], ['vModel', 'Model', 'in', 'vapModel'], ['vSn', 'Serial number', 'in'], ['vAgent', 'Agent used', 'in', 'agent'], ['vFill', 'Fill level', 'in', 'fill'], ['vLoc', 'Test location', 'in', 'testLoc']] },
+      { title: 'Precision vaporizer', fields: [['vMfr', 'Manufacturer', 'in', 'vapMfr'], ['vModel', 'Model', 'in', 'vapModel'], ['vSn', 'Serial number', 'in'], ['vAgent', 'Agent used', 'in', 'agent'], ['vFill', 'Fill level', 'in', 'fill'], ['vLoc', 'Test location', 'in', 'testLoc'], ['vLastSvc', 'Last full service', 'in', 'lastSvc']] },
       { title: 'Provisional inspection', fields: [['pRange', 'Dial range', 'in', 'dial'], ['pFillDev', 'Fill device', 'in', 'fillDev'], ['pPressure', 'Leak test pressure', 'in', 'pressure'], ['pDial', 'Dial stop', 'ck'], ['pSight', 'Sight glass', 'ck'], ['pBody', 'Body', 'ck'], ['pPorts', 'Inlet / outlet', 'ck'], ['pFill', 'Fill assembly', 'ck'], ['pLeak', 'Leak test', 'ck'], ['pLook', 'Appearance', 'ck']] },
     ],
   };

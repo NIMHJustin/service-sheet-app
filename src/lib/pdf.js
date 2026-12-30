@@ -363,13 +363,13 @@ function buildBlocks(rec) {
     left.push(section('Waste gas scavenging', rows([['Type', v.sType], ['Checked', v.sChecked], ...(v.sWorks ? [['Works as designed', v.sWorks]] : [])])));
     const mounted = [v.mMfr, v.mModel].filter((x) => String(x || '').trim()).join(' ');
     right.push(section('Precision vaporizer', pairs([
-      ...vapItems, ['Mounted on', mounted], ['Agent used', v.vAgent], ['Fill level', v.vFill], ['Test location', v.vLoc], ...(v.vMon ? [['Monitor', v.vMon]] : []),
+      ...vapItems, ['Mounted on', mounted], ['Agent used', v.vAgent], ['Fill level', v.vFill], ['Test location', v.vLoc], ...(v.vLastSvc ? [['Last full service', v.vLastSvc]] : []), ...(v.vMon ? [['Monitor', v.vMon]] : []),
     ])));
     right.push(section('Vaporizer provisional inspection', pairs(insp)));
   } else {
     left.push(section('Precision vaporizer', rows([
       ['Manufacturer', v.vMfr], ['Model', v.vModel], ['Serial number', v.vSn], ['Agent used', v.vAgent],
-      ['Fill level', v.vFill], ['Test location', v.vLoc], ...(v.vMon ? [['Monitor used', v.vMon]] : []),
+      ['Fill level', v.vFill], ['Test location', v.vLoc], ...(v.vLastSvc ? [['Last full service', v.vLastSvc]] : []), ...(v.vMon ? [['Monitor used', v.vMon]] : []),
     ], 82)));
     left.push(section('Vaporizer provisional inspection', rows(insp, 82)));
   }

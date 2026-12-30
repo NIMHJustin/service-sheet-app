@@ -62,6 +62,7 @@ export function recordFields(record, certificateUrl) {
     Agent: txt(v.vAgent),
     FillLevel: txt(v.vFill),
     TestLocation: txt(v.vLoc),
+    LastFullService: txt(v.vLastSvc),
     MonitorUsed: txt(v.vMon),
     TolerancePct: tol,
     ReadingsFailed: stats.failed,

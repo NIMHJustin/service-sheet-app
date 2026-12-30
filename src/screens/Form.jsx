@@ -58,7 +58,7 @@ export function Form({ rec, change, lock, setLock, records, close, submit, previ
           {cur.key === 'site' && <JobType rec={rec} change={change} />}
           {cur.key === 'site' && <SiteLock rec={rec} lock={lock} setLock={setLock} />}
           {cur.key === 'vap' && <FleetNote rec={rec} change={change} units={fleetUnits} />}
-          {cur.kind === 'fields' && <FieldsSection sec={cur} rec={rec} change={change} lock={lock} payers={cur.key === 'site' ? knownPayers(records, rec.values.facility) : []} />}
+          {cur.kind === 'fields' && <FieldsSection sec={cur} rec={rec} change={change} lock={lock} records={records} payers={cur.key === 'site' ? knownPayers(records, rec.values.facility) : []} />}
           {cur.kind === 'output' && <Readings rec={rec} change={change} />}
           {cur.kind === 'notes' && <Notes rec={rec} change={change} />}
           {cur.kind === 'review' && <Review rec={rec} change={change} tn={tnPreview} preview={() => preview(tnPreview)} />}
@@ -129,7 +129,7 @@ function SiteLock({ rec, lock, setLock }) {
   );
 }
 
-function FieldsSection({ sec, rec, change, lock, payers = [] }) {
+function FieldsSection({ sec, rec, change, lock, records = [], payers = [] }) {
   const on = sec.toggle ? !!rec.toggles[sec.toggle.key] : true;
   const setToggle = (v) => change((r) => ({ ...r, toggles: { ...r.toggles, [sec.toggle.key]: v } }));
   return (
@@ -150,7 +150,7 @@ function FieldsSection({ sec, rec, change, lock, payers = [] }) {
           <h2>{g.title}</h2>
           {g.note && <p class="muted" style="margin:0">{g.note}</p>}
           <div class="grid2">
-            {g.fields.map((f) => <Field key={f[0]} f={f} group={g.title} rec={rec} change={change} locked={!!lock && SITE_FIELDS.includes(f[0])} payers={payers} />)}
+            {g.fields.map((f) => <Field key={f[0]} f={f} group={g.title} rec={rec} change={change} locked={!!lock && SITE_FIELDS.includes(f[0])} payers={payers} records={records} />)}
           </div>
         </section>
       ))}
@@ -158,7 +158,7 @@ function FieldsSection({ sec, rec, change, lock, payers = [] }) {
   );
 }
 
-function Field({ f, group, rec, change, locked, payers = [] }) {
+function Field({ f, group, rec, change, locked, payers = [], records = [] }) {
   const [id, label, type, listKey] = f;
   const v = rec.values[id] || '';
   const set = (val) => change((r) => {
@@ -173,6 +173,7 @@ function Field({ f, group, rec, change, locked, payers = [] }) {
   if (type === 'in') {
     const opts = listKey === 'payers' ? payers.map((p) => p.billTo).filter(Boolean)
       : listKey === 'payerPos' ? [...new Set(payers.map((p) => p.po).filter(Boolean))]
+      : listKey === 'lastSvc' ? lastServiceOptions(rec, records)
       : LISTS[listKey] || [];
     const serial = SERIAL_FIELDS.includes(id);
     const unit = UNIT_SUFFIX[id];
@@ -189,6 +190,7 @@ function Field({ f, group, rec, change, locked, payers = [] }) {
     return (
       <div class="field">
         <label for={'f_' + id}>{label}</label>
+        {id === 'vLastSvc' && <span class="muted" style="font-size:13px">Service company and month/year, e.g. VetEquip 03/2024. None shown, or New and month/year.</span>}
         {unit ? <div class="suffix">{input}<span aria-hidden="true">{unit.text}</span></div> : input}
         {opts.length > 0 && <datalist id={'l_' + id}>{opts.map((o) => <option value={o} key={o} />)}</datalist>}
       </div>
@@ -489,4 +491,18 @@ function SentencePicker({ options, onPick }) {
       {options.map((o) => <option key={o} value={o}>{o}</option>)}
     </select>
   );
+}
+
+// Suggestions for 'Last full service': None shown, New this month, and any full service
+// (cleaning and calibration, or annual maintenance) this tablet has on record for the serial number.
+const FULL_SERVICE = ['Full cleaning and calibration', 'Preventative annual maintenance'];
+function lastServiceOptions(rec, records) {
+  const d = new Date();
+  const now = String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  const sn = String(rec.values.vSn || '').trim().toUpperCase();
+  const past = sn ? records
+    .filter((r) => r.id !== rec.id && r.status !== 'draft' && FULL_SERVICE.includes(r.serviceType) && String(r.values?.vSn || '').trim().toUpperCase() === sn && r.date)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .map((r) => 'VetEquip ' + r.date.slice(5, 7) + '/' + r.date.slice(0, 4)) : [];
+  return [...new Set([...past, 'None shown', 'New ' + now])];
 }

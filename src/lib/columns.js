@@ -4,7 +4,7 @@
 // We look the columns up and match by internal name first, then by display name.
 
 // Columns the app can live without: if they are missing, the value is skipped instead of failing.
-export const OPTIONAL = new Set(['CertificateUrl', 'BillTo', 'PONumber']);
+export const OPTIONAL = new Set(['CertificateUrl', 'BillTo', 'PONumber', 'LastFullService']);
 
 const norm = (s) => String(s || '')
   .replace(/_x([0-9a-f]{4})_/gi, '')
@@ -91,7 +91,7 @@ export function missingMessage(where, missing) {
 export const RECORD_COLUMNS = [
   'RecordType', 'ServiceType', 'ServiceLocation', 'Imported', 'ServiceDate', 'Technician', 'ServiceCharge', 'Facility', 'Supervisor', 'Address', 'City', 'State', 'Zip',
   'Phone', 'RoomNumber', 'MachineMfr', 'MachineModel', 'MachineSN', 'VapMfr', 'VapModel', 'VapSN', 'Agent', 'FillLevel',
-  'TestLocation', 'MonitorUsed', 'TolerancePct',
+  'TestLocation', 'LastFullService', 'MonitorUsed', 'TolerancePct',
   'Out1LPM_1', 'Out1LPM_2', 'Out1LPM_3', 'Out1LPM_4', 'Out1LPM_5', 'Out4LPM_1', 'Out4LPM_2', 'Out4LPM_3', 'Out4LPM_4', 'Out4LPM_5',
   'ReadingsFailed', 'ItemsFailed', 'InspectionDetails', 'ConcentratorPresent', 'ConcMake', 'ConcSN', 'ConcO2Pct', 'ConcPsi',
   'ConcComments', 'AbsorberPresent', 'Comments', 'PartsSummary', 'PartsSubtotal', 'AttachmentCount', 'CertificateUrl', 'BillTo', 'PONumber',
